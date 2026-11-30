@@ -96,7 +96,7 @@ jobs:
       # cosign keyless certificate names this repo's release.yml -- the identity the
       # homelab verify-ghcr-images Kyverno policy trusts.
       - name: Build, push, sign and attest image
-        uses: jabrown93/ci/actions/docker-image@c2503f956676e33358fe2d1f85f38589d3550fd0 # docker-image-v1.0.6
+        uses: jabrown93/ci/actions/docker-image@2704620c07f0a50c89aea6995f0820ce839eccc6 # docker-image-v1.0.7
         with:
           image: ghcr.io/${{ github.repository_owner }}/aura
           version: ${{ steps.tag.outputs.version }}
