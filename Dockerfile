@@ -32,7 +32,7 @@ RUN go build -ldflags="-s -w -X main.APP_VERSION=$APP_VERSION -X main.APP_COMMIT
 ############################################################################
 ##### Stage 2: Build the frontend application
 ############################################################################
-FROM dhi.io/node:26.15.0-alpine-dev@sha256:3257a5238babaf37ff7e84daf770d77ce6f0a29106fbc48a44a263ebf6685f70 AS frontend-builder
+FROM dhi.io/node:26.15.0-alpine-dev@sha256:770f5039853d2b879f12f23cbd461a1678b1979b41ebc4f649ed3a6e7c2d077c AS frontend-builder
 
 # Set the working directory
 WORKDIR /frontend
@@ -74,7 +74,7 @@ RUN find /frontend/public -type d -exec chmod 755 {} + \
 ############################################################################
 ##### Stage 3: Build the final image
 ############################################################################
-FROM dhi.io/node:26.15.0-alpine@sha256:0ca3d0b6df7c59b6b3145673df12fde368efddc98a412f6ec515b97184409576 AS final
+FROM dhi.io/node:26.15.0-alpine@sha256:ded463c1f3ff7e02c4f74092d4800e3c015958c88bc43f93c7c518a52a9534ab AS final
 
 # Set the working directory
 WORKDIR /app
