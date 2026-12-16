@@ -1,7 +1,7 @@
 ############################################################################
 ##### Stage 1: Build the backend application
 ############################################################################
-FROM dhi.io/golang:1.27.5-alpine-dev@sha256:dc4e11e65749cb18d28f0f438f1e64e80a86fc9d219dea072792d64e74b15467 AS backend-builder
+FROM dhi.io/golang:1.27.5-alpine-dev@sha256:b900b1a312678e98d49f845701cd1b3e4518557dbe581b0c482a19c9c5b4b534 AS backend-builder
 
 # cgo build deps (gcc, musl-dev) plus ca-certificates + tzdata, which are copied
 # into the shellless runtime image (which has no package manager of its own).
@@ -32,7 +32,7 @@ RUN go build -ldflags="-s -w -X main.APP_VERSION=$APP_VERSION -X main.APP_COMMIT
 ############################################################################
 ##### Stage 2: Build the frontend application
 ############################################################################
-FROM dhi.io/node:26.15.0-alpine-dev@sha256:a0b6cf831b188e2a756f8632d605e9368c7f201c8cd2e5b44252f07daf562eca AS frontend-builder
+FROM dhi.io/node:26.15.0-alpine-dev@sha256:f0d811ce1426cf48a31495a9ea7e09fbbe202c4d885cc367af572edd774b9dc6 AS frontend-builder
 
 # Set the working directory
 WORKDIR /frontend
