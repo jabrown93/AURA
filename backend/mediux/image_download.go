@@ -41,8 +41,7 @@ func GetImage(ctx context.Context, assetID string, formatDate string, imageQuali
 		folderPath = ThumbsTempImageFolder
 	}
 
-	// File Name Base (extension is determined by the actual image content type,
-	// since MediUX images may be JPEG, PNG, WEBP, or GIF)
+	// The response content type determines the cache extension.
 	fileNameBase := fmt.Sprintf("%s_%s", assetID, formatDate)
 
 	// Serve the image from the cache folder when it is there
@@ -110,6 +109,7 @@ func GetImage(ctx context.Context, assetID string, formatDate string, imageQuali
 
 // cachedImageTypes are the extensions the cache folder can have, with their content types
 var cachedImageTypes = []struct{ extension, contentType string }{
+	{".avif", "image/avif"},
 	{".jpg", "image/jpeg"},
 	{".png", "image/png"},
 	{".webp", "image/webp"},
