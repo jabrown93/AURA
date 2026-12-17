@@ -82,7 +82,7 @@ const SECTIONS: OnboardingSection[] = [
   {
     id: "mediux",
     label: "MediUX",
-    description: "Your MediUX token, used to find and download images.",
+    description: "Connect to the public MediUX API and select image quality.",
     icon: MediuxLogoIcon,
     group: "Required",
     configSection: "mediux",
@@ -181,7 +181,7 @@ type SectionState = "complete" | "incomplete" | "error";
 const requiredFieldsFilled = (sectionId: string, config: AppConfig): boolean => {
   switch (sectionId) {
     case "mediux":
-      return !!config.mediux.api_token?.trim();
+      return !!config.mediux.download_quality;
     case "media-server":
       return (
         !!config.media_server.type?.trim() &&

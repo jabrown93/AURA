@@ -8,10 +8,10 @@ import (
 	"aura/mediux"
 	"aura/models"
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -53,19 +53,14 @@ func TestAutoIgnoreContinuesAfterLookupFailure(t *testing.T) {
 			ctx, cancel := context.WithCancel(ctx)
 			defer cancel()
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				var query mediux.MediuxGraphQLQueryBody
-				if err := json.NewDecoder(r.Body).Decode(&query); err != nil {
-					t.Error(err)
-					return
-				}
-				if query.Variables["tmdb_id"] == "1" && (failure != "collection" || query.QueryName == "getMovieItemCollectionSetsByTMDBID") {
+				if strings.Contains(r.URL.Path, "/1") && (failure != "collection" || r.URL.Path == "/movies/1") {
 					if failure == "cancelled" {
 						cancel()
 					}
-					fmt.Fprint(w, `{"errors":[{"message":"item unavailable"}]}`)
+					http.Error(w, "unavailable", 500)
 					return
 				}
-				fmt.Fprint(w, `{"data":{}}`)
+				fmt.Fprint(w, `{"data":[]}`)
 			}))
 			defer server.Close()
 			mediux.MediuxApiURL = server.URL
@@ -100,18 +95,18 @@ func TestAutoIgnoreContinuesAfterLookupFailure(t *testing.T) {
 
 func TestAutoIgnoreItemsWithoutSets(t *testing.T) {
 	for _, tc := range []struct {
-		name, itemType, id, mode, response string
-		enabled, dbError                   bool
-		status, wantIgnored, wantRequests  int
+		name, itemType, id, mode          string
+		enabled, dbError                  bool
+		status, wantIgnored, wantRequests int
 	}{
 		{name: "disabled", itemType: "movie", id: "1"},
 		{name: "movie without sets", enabled: true, itemType: "movie", id: "1", wantIgnored: 1, wantRequests: 2},
 		{name: "show without sets", enabled: true, itemType: "show", id: "1", wantIgnored: 1, wantRequests: 1},
-		{name: "movie with sets", enabled: true, itemType: "movie", id: "1", response: `{"data":{"movies_by_id":{"id":"1","movie_sets":[{"id":"set1"}]}}}`, wantRequests: 1},
-		{name: "show with sets", enabled: true, itemType: "show", id: "1", response: `{"data":{"shows_by_id":{"id":"1","show_sets":[{"id":"set1"}]}}}`, wantRequests: 1},
-		{name: "collection sets", enabled: true, itemType: "movie", id: "1", response: `{"data":{"movies_by_id":{"collection_id":{"movies":[{"id":"1","posters":[{"id":"image1","collection_set":{"id":"set1"}}]}]}}}}`, wantRequests: 2},
+		{name: "movie with sets", enabled: true, itemType: "movie", id: "1", wantRequests: 3},
+		{name: "show with sets", enabled: true, itemType: "show", id: "1", wantRequests: 3},
+		{name: "collection sets", enabled: true, itemType: "movie", id: "1", wantRequests: 4},
 		{name: "lookup failure", enabled: true, itemType: "movie", id: "1", status: 500, wantRequests: 1},
-		{name: "collection lookup failure", enabled: true, itemType: "movie", id: "1", response: `{"errors":[{"message":"unavailable"}]}`, wantRequests: 2},
+		{name: "collection lookup failure", enabled: true, itemType: "movie", id: "1", wantRequests: 2},
 		{name: "manual ignore", enabled: true, itemType: "movie", id: "1", mode: "always"},
 		{name: "new set ignore", enabled: true, itemType: "show", id: "1", mode: "until-new-set-available"},
 		{name: "missing ID", enabled: true, itemType: "movie"},
@@ -136,16 +131,29 @@ func TestAutoIgnoreItemsWithoutSets(t *testing.T) {
 					w.WriteHeader(tc.status)
 					return
 				}
-				var query mediux.MediuxGraphQLQueryBody
-				if err := json.NewDecoder(r.Body).Decode(&query); err != nil {
-					t.Error(err)
-				}
-				response := tc.response
-				if (tc.name == "collection sets" || tc.name == "collection lookup failure") && query.QueryName != "getMovieItemCollectionSetsByTMDBID" {
-					response = ""
-				}
-				if response == "" {
-					response = `{"data":{}}`
+				response := `{"data":[]}`
+				switch r.URL.Path {
+				case "/movies/1/sets", "/shows/1/sets":
+					if strings.HasSuffix(tc.name, " with sets") {
+						response = `{"data":[{"id":7}]}`
+					}
+				case "/movies/1", "/shows/1":
+					response = `{"data":{"id":1}}`
+					if tc.name == "collection lookup failure" {
+						http.Error(w, "failure", 500)
+						return
+					}
+					if tc.name == "collection sets" {
+						response = `{"data":{"id":1,"collection":{"id":5}}}`
+					}
+				case "/movie-set/7", "/show-set/7":
+					response = fmt.Sprintf(`{"data":{"id":7,"%s":{"id":1}}}`, tc.itemType)
+				case "/collections/5/sets":
+					response = `{"data":[{"id":7}]}`
+				case "/collection-set/7":
+					response = `{"data":{"id":7,"collection":{"id":5,"movies":[{"id":1,"poster":{"id":"p"}}]}}}`
+				default:
+					t.Errorf("unexpected %s", r.URL.Path)
 				}
 				fmt.Fprint(w, response)
 			}))

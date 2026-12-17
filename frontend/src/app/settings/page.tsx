@@ -97,7 +97,7 @@ const SETTINGS_SECTIONS: SettingsSection[] = [
   {
     id: "mediux",
     label: "MediUX",
-    description: "Your MediUX token and the quality of downloaded images.",
+    description: "Check the MediUX connection and choose image quality.",
     icon: MediuxLogoIcon,
     group: "Connections",
     configSection: "mediux",

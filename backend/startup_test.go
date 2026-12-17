@@ -81,7 +81,7 @@ func TestRunPreFlightSeparatesMediuxOutageFromRejectedToken(t *testing.T) {
 			startupSleep, startupWaitLimit = func(time.Duration) {}, 0
 			t.Cleanup(func() { startupSleep, startupWaitLimit = oldSleep, oldLimit })
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.URL.Path == "/users/me" {
+				if r.URL.Path == "/config" {
 					if tt.mediuxStatus != http.StatusOK {
 						http.Error(w, "MediUX rejected the request", tt.mediuxStatus)
 						return
@@ -97,7 +97,7 @@ func TestRunPreFlightSeparatesMediuxOutageFromRejectedToken(t *testing.T) {
 
 			mediux.MediuxApiURL = server.URL
 			config.Current.MediaServer = config.Config_MediaServer{Type: "Plex", URL: server.URL, ApiToken: "plex-token"}
-			config.Current.Mediux = config.Config_Mediux{ApiToken: "mediux-token"}
+			config.Current.Mediux = config.Config_Mediux{DownloadQuality: "optimized"}
 			config.Loaded = true
 			config.Valid = true
 			config.MediaServerValid = false

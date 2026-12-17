@@ -5203,7 +5203,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Validate the provided Mediux API token by attempting to connect to the Mediux site. This endpoint is used during the onboarding process to ensure that the Mediux settings entered by the user are correct and that a connection can be established. The response will indicate whether the connection was successful.",
+                "description": "Check that the public MediUX API responds to the configuration request.",
                 "consumes": [
                     "application/json"
                 ],
@@ -5213,7 +5213,7 @@ const docTemplate = `{
                 "tags": [
                     "Validation"
                 ],
-                "summary": "Validate Mediux Token",
+                "summary": "Check MediUX availability",
                 "parameters": [
                     {
                         "description": "Mediux Information to Validate",

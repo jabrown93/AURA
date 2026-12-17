@@ -35,7 +35,9 @@ func GetImage(ctx context.Context, assetID string, formatDate string, imageQuali
 	switch imageQuality {
 	case ImageQualityOriginal:
 		folderPath = FullTempImageFolder
-	case ImageQualityOptimized, ImageQualityThumb:
+	case ImageQualityOptimized:
+		folderPath = OptimizedTempImageFolder
+	case ImageQualityThumb:
 		folderPath = ThumbsTempImageFolder
 	}
 
@@ -63,7 +65,7 @@ func GetImage(ctx context.Context, assetID string, formatDate string, imageQuali
 	}
 
 	// Make the HTTP Request to MediUX
-	resp, respBody, Err := makeRequest(ctx, mediuxURL, "GET", nil, "", false)
+	resp, respBody, Err := makeRequest(ctx, mediuxURL, "GET", nil, true)
 	if Err.Message != "" {
 		logAction.SetErrorFromInfo(Err)
 		return imageData, imageType, *logAction.Error
@@ -158,17 +160,9 @@ func GetAvatarImage(ctx context.Context, avatarID string) (imageData []byte, ima
 	imageType = ""
 	Err = logging.LogErrorInfo{}
 
-	// Construct the URL for the MediUX API request
-	u, err := url.Parse(MediuxApiURL)
-	if err != nil {
-		logAction.SetError("Failed to parse base URL", "Ensure the URL is valid", map[string]any{"error": err.Error()})
-		return imageData, imageType, *logAction.Error
-	}
-	u.Path = path.Join(u.Path, "assets", avatarID)
-	URL := u.String()
-
+	URL := fillImageTemplate(imageTemplatesFor().Size, "users", "w300", url.PathEscape(avatarID), "")
 	// Make the HTTP Request to MediUX
-	resp, respBody, Err := makeRequest(ctx, URL, "GET", nil, "", false)
+	resp, respBody, Err := makeRequest(ctx, URL, "GET", nil, true)
 	if Err.Message != "" {
 		logAction.SetErrorFromInfo(Err)
 		return imageData, imageType, *logAction.Error

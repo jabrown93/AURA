@@ -254,14 +254,6 @@ func ValidateMediux(ctx context.Context, Mediux *Config_Mediux) bool {
 	ctx, logAction := logging.AddSubActionToContext(ctx, "Validating MediUX Config", logging.LevelTrace)
 	defer logAction.Complete()
 
-	isValid := true
-
-	// Check if MediUX.ApiToken is set
-	if Mediux.ApiToken == "" {
-		logAction.SetError("Mediux.ApiToken is not set", "MediUX ApiToken must be specified", nil)
-		isValid = false
-	}
-
 	// Check if Mediux.DownloadQuality is set
 	if Mediux.DownloadQuality == "" {
 		Mediux.DownloadQuality = "optimized"
@@ -281,7 +273,7 @@ func ValidateMediux(ctx context.Context, Mediux *Config_Mediux) bool {
 		Mediux.SimultaneousDownloads = DefaultSimultaneousDownloads
 	}
 
-	return isValid
+	return true
 }
 
 func ValidateJobs(ctx context.Context, Jobs *Config_Jobs) bool {

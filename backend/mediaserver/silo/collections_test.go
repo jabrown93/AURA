@@ -76,6 +76,7 @@ func newFakeSiloCollections(t *testing.T) (*fakeSiloCollections, *Silo) {
 		cache.LibraryStore.ClearAllSections()
 		cache.CollectionsStore.ClearAllCollections()
 	})
+	config.Current.Mediux.DownloadQuality = "optimized"
 	config.Current.MainMediaServer = "main"
 	cache.LibraryStore.UpdateSection(&models.LibrarySection{
 		LibrarySectionBase: models.LibrarySectionBase{ID: "3", Title: "4K Movies", Type: "movie"},

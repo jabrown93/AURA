@@ -16,10 +16,9 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   {
     sectionId: "mediux",
     sectionLabel: "MediUX",
-    label: "Token",
-    description: "Your MediUX API token",
-    keywords: ["api", "key", "mediux token"],
-    configPath: "api_token",
+    label: "Test connection",
+    description: "Check the public MediUX API",
+    keywords: ["api", "connection"],
   },
   {
     sectionId: "mediux",
