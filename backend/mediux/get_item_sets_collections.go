@@ -5,6 +5,7 @@ import (
 	"aura/logging"
 	"aura/models"
 	"context"
+	"net/http"
 	"slices"
 	"strconv"
 )
@@ -19,6 +20,9 @@ func GetMovieItemCollectionSets(ctx context.Context, tmdbID string, itemLibraryT
 
 	// The movie's collection
 	movieInfo, Err := getTitleInfo(ctx, "movies", tmdbID)
+	if Err.Detail["status_code"] == http.StatusNotFound {
+		return sets, logging.LogErrorInfo{}
+	}
 	if Err.Message != "" {
 		logAction.SetErrorFromInfo(Err)
 		return sets, *logAction.Error

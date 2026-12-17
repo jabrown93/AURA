@@ -3,11 +3,10 @@ package mediux
 import (
 	"aura/config"
 	"aura/logging"
+	"aura/models"
 	"context"
-
 	"net/http"
 	"net/http/httptest"
-
 	"testing"
 )
 
@@ -38,5 +37,28 @@ func TestPublicPreflight(t *testing.T) {
 	}))
 	if err := CheckAPI(testContext()); err.Message != "" {
 		t.Fatal(err)
+	}
+}
+
+func TestManualImportAssetURLs(t *testing.T) {
+	fakeAPI(t, map[string]string{"/assets/manual123": `{"data":{"extension":"png"}}`})
+	previous := config.Current.Mediux.DownloadQuality
+	t.Cleanup(func() { config.Current.Mediux.DownloadQuality = previous })
+	config.Current.Mediux.DownloadQuality = "original"
+	ctx := testContext()
+	image := models.ImageFile{ID: "---manual123"}
+	for quality, path := range map[ImageQuality]string{
+		ImageQualityOriginal: "original/manual123.png", ImageQualityOptimized: "jpg/manual123.jpg", ImageQualityThumb: "w300/manual123.avif",
+	} {
+		got, err := ImageURL(ctx, image, quality)
+		if err.Message != "" || got != ImagesURL+"/assets/"+path {
+			t.Errorf("%s got %q, %v", quality, got, err)
+		}
+	}
+	if got := NotificationImageURL(ctx, image); got != ImagesURL+"/assets/jpg/manual123.jpg" {
+		t.Errorf("notification got %q", got)
+	}
+	if _, err := ImageURL(ctx, models.ImageFile{ID: "---"}, ImageQualityThumb); err.Message == "" {
+		t.Error("empty imported ID accepted")
 	}
 }

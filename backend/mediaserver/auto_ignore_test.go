@@ -100,6 +100,7 @@ func TestAutoIgnoreItemsWithoutSets(t *testing.T) {
 		status, wantIgnored, wantRequests int
 	}{
 		{name: "disabled", itemType: "movie", id: "1"},
+		{name: "unknown movie", enabled: true, itemType: "movie", id: "1", status: 404, wantIgnored: 1, wantRequests: 2},
 		{name: "movie without sets", enabled: true, itemType: "movie", id: "1", wantIgnored: 1, wantRequests: 2},
 		{name: "show without sets", enabled: true, itemType: "show", id: "1", wantIgnored: 1, wantRequests: 1},
 		{name: "movie with sets", enabled: true, itemType: "movie", id: "1", wantRequests: 3},
@@ -167,7 +168,7 @@ func TestAutoIgnoreItemsWithoutSets(t *testing.T) {
 			ctx, ld := logging.CreateLoggingContext(context.Background(), "test")
 			ctx = logging.WithCurrentAction(ctx, ld.AddAction("test", logging.LevelInfo))
 			err := HandleTempIgnoredItems(ctx)
-			wantError := tc.dbError || tc.status != 0 || tc.name == "collection lookup failure"
+			wantError := tc.dbError || (tc.status != 0 && tc.status != 404) || tc.name == "collection lookup failure"
 			if (err.Message != "") != wantError {
 				t.Fatalf("error=%q, wantError=%v", err.Message, wantError)
 			}

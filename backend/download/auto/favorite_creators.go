@@ -8,6 +8,7 @@ import (
 	"aura/logging"
 	"aura/mediux"
 	"aura/models"
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -182,7 +183,7 @@ func bestSet(item models.MediaItem, setsByRank []map[string][]models.SetRef, has
 			continue
 		}
 		slices.SortStableFunc(candidates, func(a, b models.SetRef) int {
-			if byRank := comparePopularity(a.PopularityGlobal, b.PopularityGlobal); byRank != 0 {
+			if byRank := comparePopularity(a, b); byRank != 0 {
 				return byRank
 			}
 			return b.DateUpdated.Compare(a.DateUpdated)
@@ -192,8 +193,12 @@ func bestSet(item models.MediaItem, setsByRank []map[string][]models.SetRef, has
 	return models.SetRef{}, 0, false
 }
 
-// comparePopularity puts the most popular first and the sets that aren't ranked last
-func comparePopularity(a, b int) int {
+// REST sets carry a download count. Legacy sets have an ordinal global rank instead.
+func comparePopularity(left, right models.SetRef) int {
+	if left.PopularityGlobal == 0 && right.PopularityGlobal == 0 {
+		return cmp.Compare(right.Popularity, left.Popularity)
+	}
+	a, b := left.PopularityGlobal, right.PopularityGlobal
 	switch {
 	case a == b:
 		return 0

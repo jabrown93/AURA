@@ -16,6 +16,8 @@ func ImageURL(ctx context.Context, image models.ImageFile, imageQuality ImageQua
 	ctx, logAction := logging.AddSubActionToContext(ctx, fmt.Sprintf("MediUX: Constructing Image URL for Asset ID '%s'", image.ID), logging.LevelTrace)
 	defer logAction.Complete()
 
+	// The fork marks manually imported assets with a local-only prefix.
+	image.ID = strings.TrimPrefix(image.ID, "---")
 	if !validAssetID(image.ID) {
 		logAction.SetError("A valid asset ID is required to construct MediUX URL", "Please provide a valid Asset ID.", nil)
 		return "", *logAction.Error
@@ -53,6 +55,8 @@ func ImageURL(ctx context.Context, image models.ImageFile, imageQuality ImageQua
 
 // NotificationImageURL is an image's JPG, which every notification provider can show
 func NotificationImageURL(ctx context.Context, image models.ImageFile) string {
+	// The fork marks manually imported assets with a local-only prefix.
+	image.ID = strings.TrimPrefix(image.ID, "---")
 	if !validAssetID(image.ID) {
 		return ""
 	}
