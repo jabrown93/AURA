@@ -1,7 +1,7 @@
 ############################################################################
 ##### Stage 1: Build the backend application
 ############################################################################
-FROM dhi.io/golang:1.27.5-alpine-dev@sha256:456c1dc01a0f1dfada38545c73acbdad9160e9befbb7a79e0e8710681b122b8e AS backend-builder
+FROM dhi.io/golang:1.27.5-alpine-dev@sha256:c3c20eb8f70bc906394deb642b3295566cd842be0808485f2a800c70dafce129 AS backend-builder
 
 # cgo build deps (gcc, musl-dev) plus ca-certificates + tzdata, which are copied
 # into the shellless runtime image (which has no package manager of its own).
