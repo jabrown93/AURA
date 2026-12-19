@@ -29,7 +29,13 @@ func useFakeMediux(t *testing.T, handler http.Handler) {
 }
 
 func TestPublicPreflight(t *testing.T) {
+	previousVersion := config.AppVersion
+	config.AppVersion = "2.1.30"
+	t.Cleanup(func() { config.AppVersion = previousVersion })
 	useFakeMediux(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := r.UserAgent(); got != "aura/"+config.AppVersion {
+			t.Errorf("unexpected user agent %q", got)
+		}
 		if r.URL.Path != "/config" || r.Header.Get("Authorization") != "" {
 			t.Errorf("unexpected authenticated request or path %s", r.URL.Path)
 		}

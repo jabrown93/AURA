@@ -87,7 +87,7 @@ func CheckToken(ctx context.Context, token string) logging.LogErrorInfo {
 
 // get reads a TMDB API path into out. A Read Access Token is sent as a bearer token, an API key in the query.
 func get(ctx context.Context, token, apiPath string, out any) logging.LogErrorInfo {
-	headers := map[string]string{"Accept": "application/json", "User-Agent": "aura/" + config.AppVersion}
+	headers := map[string]string{"Accept": "application/json"}
 	requestURL := APIURL + apiPath
 	if isReadAccessToken(token) {
 		headers["Authorization"] = "Bearer " + token
