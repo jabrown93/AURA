@@ -96,31 +96,28 @@ WHERE id = (
 )
 RETURNING id, tmdb_id, library_title, edition, media_item_title, payload, status, created_at, started_at;
 `
-	for {
-		job = DownloadQueueJob{}
-		var payload string
-		err := s.conn.QueryRowContext(ctx, q, workerID).Scan(
-			&job.ID, &job.TMDB_ID, &job.LibraryTitle, &job.Edition, &job.MediaItemTitle,
-			&payload, &job.Status, &job.CreatedAt, &job.StartedAt,
-		)
-		if err == sql.ErrNoRows {
-			return DownloadQueueJob{}, false, logging.LogErrorInfo{}
-		}
-		if err != nil {
-			logAction.SetError("DB: claim DownloadQueueJobs failed", err.Error(), map[string]any{"error": err.Error()})
-			return DownloadQueueJob{}, false, *logAction.Error
-		}
-
-		if !job.decodePayload([]byte(payload)) {
-			if info := s.FinishDownloadQueueJob(ctx, job.ID, "error", damagedQueueMessage, []string{damagedQueueMessage}, nil); info.Message != "" {
-				return DownloadQueueJob{}, false, info
-			}
-			continue
-		}
-
-		logAction.AppendResult("job_id", job.ID)
-		return job, true, logging.LogErrorInfo{}
+	var payload string
+	err := s.conn.QueryRowContext(ctx, q, workerID).Scan(
+		&job.ID, &job.TMDB_ID, &job.LibraryTitle, &job.Edition, &job.MediaItemTitle,
+		&payload, &job.Status, &job.CreatedAt, &job.StartedAt,
+	)
+	if err == sql.ErrNoRows {
+		return DownloadQueueJob{}, false, logging.LogErrorInfo{}
 	}
+	if err != nil {
+		logAction.SetError("DB: claim DownloadQueueJobs failed", err.Error(), map[string]any{"error": err.Error()})
+		return DownloadQueueJob{}, false, *logAction.Error
+	}
+
+	if !job.decodePayload([]byte(payload)) {
+		if info := s.FinishDownloadQueueJob(ctx, job.ID, "error", damagedQueueMessage, []string{damagedQueueMessage}, nil); info.Message != "" {
+			return DownloadQueueJob{}, false, info
+		}
+		job.Status = "error"
+	}
+
+	logAction.AppendResult("job_id", job.ID)
+	return job, true, logging.LogErrorInfo{}
 }
 
 const damagedQueueMessage = "Cannot read the saved download. Add it to the queue again."

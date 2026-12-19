@@ -41,9 +41,11 @@ func TestDamagedQueuePayload(t *testing.T) {
 			if info.Message != "" || len(all) != 3 || all[0].Payload.MediaItem.Title != "Bad" {
 				t.Fatalf("listing: %+v %+v", all, info)
 			}
-			job, found, info := db.ClaimNextDownloadQueueJob(ctx, "worker")
-			if info.Message != "" || !found || job.ID != 2 || job.Payload.MediaItem.Title != "Good" {
-				t.Fatalf("claim: %+v %+v", job, info)
+			for i, status := range []string{"error", "processing", "error"} {
+				job, found, info := db.ClaimNextDownloadQueueJob(ctx, "worker")
+				if info.Message != "" || !found || job.ID != int64(i+1) || job.Status != status {
+					t.Fatalf("claim: %+v %+v", job, info)
+				}
 			}
 			if _, found, info := db.ClaimNextDownloadQueueJob(ctx, "worker"); found || info.Message != "" {
 				t.Fatalf("only damaged job pending: %v %+v", found, info)
