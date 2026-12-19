@@ -45,6 +45,7 @@ func ValidateMediuxInfo(w http.ResponseWriter, r *http.Request) {
 	}
 	Err = mediux.CheckAPI(ctx)
 	if Err.Message != "" {
+		logAction.SetErrorFromInfo(Err)
 		httpx.SendResponse(w, ld, response)
 		return
 	}
