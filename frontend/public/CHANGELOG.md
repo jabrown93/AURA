@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.4.9](https://github.com/jabrown93/AURA/compare/v2.4.8...v2.4.9) (2026-12-19)
+
+### Bug Fixes
+
+* **validation:** report failed MediUX connection checks ([#241](https://github.com/jabrown93/AURA/issues/241)) ([571e782](https://github.com/jabrown93/AURA/commit/571e782d1418ef84b760294c908b7f1abe68aea6))
+
 ## [2.4.8](https://github.com/jabrown93/AURA/compare/v2.4.7...v2.4.8) (2026-12-19)
 
 ### Bug Fixes
