@@ -1,16 +1,19 @@
 package mediux
 
 import (
-	"aura/config"
 	"aura/logging"
 	"aura/utils/httpx"
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
+
+	"golang.org/x/sync/singleflight"
 )
 
 // The new MediUX API and image hosts, set in tests
@@ -43,8 +46,11 @@ type apiEnvelope struct {
 }
 
 type cachedResponse struct {
-	etag string
-	body []byte
+	etag   string
+	body   []byte
+	status int
+	err    logging.LogErrorInfo
+	until  time.Time // Only missing paths expire without revalidation.
 }
 
 var responseCache = struct {
@@ -69,7 +75,17 @@ func getAPI(ctx context.Context, apiPath string, data any, meta any) (status int
 		logAction.AppendResult("status_code", status)
 		return status, Err
 	}
-	return status, decodeAPIResponse(apiPath, body, data, meta)
+	if Err := decodeAPIResponse(apiPath, body, data, meta); Err.Message != "" {
+		return status, Err
+	}
+	if run, ok := ctx.Value(runKey{}).(runResponses); ok {
+		responseCache.Lock()
+		if len(run) < maxCachedResponses {
+			run[MediuxApiURL+apiPath] = cachedResponse{body: body, status: status}
+		}
+		responseCache.Unlock()
+	}
+	return status, logging.LogErrorInfo{}
 }
 
 // decodeAPIResponse reads a response's data into data, and its meta into meta when given
@@ -94,8 +110,65 @@ func decodeAPIResponse(apiPath string, body []byte, data any, meta any) logging.
 	return logging.LogErrorInfo{}
 }
 
-// getAPIBody gets a path's body, from the cache when MediUX says it hasn't changed
+type runKey struct{}
+type runResponses map[string]cachedResponse
+
+// OncePerRun lets a job reuse public responses across items, including sets without ETags.
+func OncePerRun(ctx context.Context) context.Context {
+	if ctx.Value(runKey{}) != nil {
+		return ctx
+	}
+	return context.WithValue(ctx, runKey{}, runResponses{})
+}
+
+// SameRun shares a job's responses with a separate item logging context.
+func SameRun(parent, ctx context.Context) context.Context {
+	if run := parent.Value(runKey{}); run != nil {
+		return context.WithValue(ctx, runKey{}, run)
+	}
+	return ctx
+}
+
+var inFlight singleflight.Group
+
 func getAPIBody(ctx context.Context, apiPath string) (body []byte, status int, Err logging.LogErrorInfo) {
+	if ctx.Err() != nil {
+		return nil, 0, logging.LogErrorInfo{Message: "Stopped waiting for MediUX"}
+	}
+	url := MediuxApiURL + apiPath
+	run, _ := ctx.Value(runKey{}).(runResponses)
+	responseCache.Lock()
+	cached, ok := run[url]
+	responseCache.Unlock()
+	if ok {
+		return cached.body, cached.status, logging.LogErrorInfo{}
+	}
+
+	// A shared request can outlive the first caller and its log. HTTP attempts and retries have their own timeouts.
+	results := inFlight.DoChan(url, func() (any, error) {
+		body, status, err := fetchAPI(context.Background(), url, apiPath)
+		return cachedResponse{body: body, status: status, err: err}, nil
+	})
+	select {
+	case <-ctx.Done():
+		return nil, 0, logging.LogErrorInfo{Message: "Stopped waiting for MediUX"}
+	case result := <-results:
+		resp := result.Val.(cachedResponse)
+		resp.err.Detail = maps.Clone(resp.err.Detail)
+		return resp.body, resp.status, resp.err
+	}
+}
+
+func fetchAPI(ctx context.Context, url, apiPath string) (body []byte, status int, Err logging.LogErrorInfo) {
+	responseCache.Lock()
+	cached, isCached := responseCache.entries[url]
+	responseCache.Unlock()
+	if !cached.until.IsZero() {
+		if time.Now().Before(cached.until) {
+			return nil, cached.status, cached.err
+		}
+		isCached = false
+	}
 	if until := pausedUntil(); !until.IsZero() {
 		return nil, http.StatusTooManyRequests, logging.LogErrorInfo{
 			Message: "MediUX asked aura to slow down",
@@ -103,20 +176,15 @@ func getAPIBody(ctx context.Context, apiPath string) (body []byte, status int, E
 		}
 	}
 
-	responseCache.Lock()
-	cached, isCached := responseCache.entries[apiPath]
-	responseCache.Unlock()
-
 	for attempt := 0; ; attempt++ {
 		headers := map[string]string{
-			"Accept":     "application/json",
-			"User-Agent": "aura/" + config.AppVersion,
+			"Accept": "application/json",
 		}
 		if isCached {
 			headers["If-None-Match"] = cached.etag
 		}
 
-		resp, respBody, Err := httpx.MakeHTTPRequest(ctx, MediuxApiURL+apiPath, http.MethodGet, headers, 60, nil, "MediUX")
+		resp, respBody, Err := httpx.MakeHTTPRequest(ctx, url, http.MethodGet, headers, 60, nil, "MediUX")
 		if Err.Message != "" {
 			return nil, 0, Err
 		}
@@ -127,7 +195,7 @@ func getAPIBody(ctx context.Context, apiPath string) (body []byte, status int, E
 			return cached.body, http.StatusOK, logging.LogErrorInfo{}
 		case status >= 200 && status < 300:
 			if etag := resp.Header.Get("ETag"); etag != "" {
-				cacheResponse(apiPath, etag, respBody)
+				cacheResponse(url, cachedResponse{etag: etag, body: respBody})
 			}
 			return respBody, status, logging.LogErrorInfo{}
 		case status == http.StatusTooManyRequests:
@@ -150,7 +218,11 @@ func getAPIBody(ctx context.Context, apiPath string) (body []byte, status int, E
 				Detail:  map[string]any{"path": apiPath},
 			}
 		default:
-			return nil, status, apiErrorInfo(apiPath, status, respBody)
+			info := apiErrorInfo(apiPath, status, respBody)
+			if status == http.StatusNotFound || status == http.StatusGone || (status == http.StatusBadRequest && strings.HasPrefix(apiPath, "/users/")) {
+				cacheResponse(url, cachedResponse{status: status, err: info, until: time.Now().Add(time.Hour)})
+			}
+			return nil, status, info
 		}
 	}
 }
@@ -203,7 +275,7 @@ func pauseUntil(until time.Time) {
 	}
 }
 
-func cacheResponse(apiPath, etag string, body []byte) {
+func cacheResponse(url string, response cachedResponse) {
 	responseCache.Lock()
 	defer responseCache.Unlock()
 	if len(responseCache.entries) >= maxCachedResponses {
@@ -213,5 +285,5 @@ func cacheResponse(apiPath, etag string, body []byte) {
 			break
 		}
 	}
-	responseCache.entries[apiPath] = cachedResponse{etag: etag, body: body}
+	responseCache.entries[url] = response
 }

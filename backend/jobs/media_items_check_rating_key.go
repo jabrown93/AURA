@@ -4,6 +4,7 @@ import (
 	"aura/config"
 	"aura/logging"
 	"aura/mediaserver"
+	"aura/mediux"
 	"context"
 )
 
@@ -16,6 +17,7 @@ func runCheckForMediaItemChangesJobBody(ctx context.Context) {
 	ctx, ld := logging.CreateLoggingContext(ctx, "Cron Job")
 	action := ld.AddAction("Check for Media Item Changes", logging.LevelInfo)
 	ctx = logging.WithCurrentAction(ctx, action)
+	ctx = mediux.OncePerRun(ctx)
 	Err := mediaserver.CheckForMediaItemChanges(ctx)
 	if Err.Message != "" {
 		logging.LOGGER.Error().Timestamp().Str("error", Err.Message).
