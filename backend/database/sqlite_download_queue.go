@@ -109,13 +109,30 @@ RETURNING id, tmdb_id, library_title, edition, media_item_title, payload, status
 		return DownloadQueueJob{}, false, *logAction.Error
 	}
 
-	if err := json.Unmarshal([]byte(payload), &job.Payload); err != nil {
-		logAction.SetError("Failed to unmarshal Download Queue Job payload", err.Error(), map[string]any{"error": err.Error(), "job_id": job.ID})
-		return DownloadQueueJob{}, false, *logAction.Error
+	if !job.decodePayload([]byte(payload)) {
+		if info := s.FinishDownloadQueueJob(ctx, job.ID, "error", damagedQueueMessage, []string{damagedQueueMessage}, nil); info.Message != "" {
+			return DownloadQueueJob{}, false, info
+		}
+		job.Status = "error"
 	}
 
 	logAction.AppendResult("job_id", job.ID)
 	return job, true, logging.LogErrorInfo{}
+}
+
+const damagedQueueMessage = "Cannot read the saved download. Add it to the queue again."
+
+// Keep damaged jobs identifiable in listings, but never process a partial payload.
+func (job *DownloadQueueJob) decodePayload(payload []byte) bool {
+	var item *models.DBSavedItem
+	if err := json.Unmarshal(payload, &item); err == nil && item != nil {
+		job.Payload = *item
+		return true
+	}
+	job.Payload = models.DBSavedItem{MediaItem: models.MediaItem{
+		TMDB_ID: job.TMDB_ID, LibraryTitle: job.LibraryTitle, Edition: job.Edition, Title: job.MediaItemTitle,
+	}}
+	return false
 }
 
 func (s *SQliteDB) FinishDownloadQueueJob(ctx context.Context, jobID int64, status string, message string, errs, warnings []string) (Err logging.LogErrorInfo) {
@@ -195,10 +212,7 @@ ORDER BY created_at ASC, id ASC;
 			return jobs, *logAction.Error
 		}
 
-		if err := json.Unmarshal([]byte(payload), &job.Payload); err != nil {
-			logAction.SetError("Failed to unmarshal Download Queue Job payload", err.Error(), map[string]any{"error": err.Error(), "job_id": job.ID})
-			return jobs, *logAction.Error
-		}
+		job.decodePayload([]byte(payload))
 		_ = json.Unmarshal([]byte(errsJSON), &job.ResultErrors)
 		_ = json.Unmarshal([]byte(warningsJSON), &job.ResultWarnings)
 
