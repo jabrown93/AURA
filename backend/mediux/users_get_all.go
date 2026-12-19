@@ -10,10 +10,11 @@ import (
 
 // apiDirectoryCreator is a creator in MediUX's creator directory
 type apiDirectoryCreator struct {
-	ID            string    `json:"id"`
-	Username      string    `json:"username"`
-	Avatar        *apiImage `json:"avatar"`
-	ContentCounts struct {
+	ID             string    `json:"id"`
+	Username       string    `json:"username"`
+	LegacyUsername string    `json:"legacyUsername"`
+	Avatar         *apiImage `json:"avatar"`
+	ContentCounts  struct {
 		Sets int `json:"sets"`
 	} `json:"contentCounts"`
 }
@@ -24,7 +25,9 @@ func GetAllUsers(ctx context.Context) (creators []models.MediuxUserInfo, Err log
 	defer logAction.Complete()
 
 	creators = []models.MediuxUserInfo{}
+	var listed []apiDirectoryCreator
 	Err = readIndex(ctx, "/users", func(chunk []apiDirectoryCreator) {
+		listed = append(listed, chunk...)
 		for _, creator := range chunk {
 			if creator.Username == "" || creator.ContentCounts.Sets == 0 {
 				continue
@@ -40,6 +43,11 @@ func GetAllUsers(ctx context.Context) (creators []models.MediuxUserInfo, Err log
 		logAction.SetErrorFromInfo(Err)
 		return creators, *logAction.Error
 	}
+
+	names := buildCreatorNames(listed)
+	creatorNamesMu.Lock()
+	creatorNames = names
+	creatorNamesMu.Unlock()
 
 	sort.SliceStable(creators, func(i, j int) bool {
 		return creators[i].TotalSets > creators[j].TotalSets

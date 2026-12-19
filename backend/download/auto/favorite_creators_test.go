@@ -26,6 +26,18 @@ func testSet(id, user, setType string, popularity int, updated time.Time, items 
 	}
 }
 
+func TestLegacyFavorites(t *testing.T) {
+	previous := getFollowing
+	t.Cleanup(func() { getFollowing = previous })
+	getFollowing = func(context.Context) ([]models.MediuxUserInfo, logging.LogErrorInfo) {
+		return []models.MediuxUserInfo{{Username: "drewsoph", Hide: true}}, logging.LogErrorInfo{}
+	}
+	ranked := []string{"Zukk.17", "other", "zukk17", "_drewsoph"}
+	if got := favoriteCreators(testContext(), ranked); !slices.Equal(got, []string{"Zukk17", "other"}) || ranked[0] != "Zukk.17" {
+		t.Fatalf("favorites %v, stored %v", got, ranked)
+	}
+}
+
 func TestDownloadFromFavoriteCreators(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusServiceUnavailable)
