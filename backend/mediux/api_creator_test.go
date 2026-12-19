@@ -5,6 +5,42 @@ import (
 	"testing"
 )
 
+func TestCreatorNamesReconcileCutoverByID(t *testing.T) {
+	renamed := apiDirectoryCreator{ID: "0050cd3c-8981-4026-8e40-7619f1480f5c", Username: "Zukk17New", LegacyUsername: "Zukk17"}
+	names := buildCreatorNames([]apiDirectoryCreator{renamed})
+	if names["zukk.17"] != "Zukk17New" || names["zukk17"] != "Zukk17New" {
+		t.Fatalf("legacy and cutover names resolved to %q and %q", names["zukk.17"], names["zukk17"])
+	}
+	names = buildCreatorNames([]apiDirectoryCreator{renamed, {ID: "another-id", Username: "Zukk17"}})
+	if names["zukk.17"] != "Zukk17New" || names["zukk17"] != "Zukk17" {
+		t.Fatalf("reassigned name resolved to %q, legacy to %q", names["zukk17"], names["zukk.17"])
+	}
+}
+
+func TestCreatorNamesPreferCurrentUsers(t *testing.T) {
+	names := buildCreatorNames([]apiDirectoryCreator{
+		{Username: "NewName", LegacyUsername: "My.Name"},
+		{Username: "NewOwner", LegacyUsername: "Taken"},
+		{Username: "Taken"},
+	})
+	for name, want := range map[string]string{" my.name ": "NewName", "taken": "Taken", "cle\u0301mino62": "cl_mino62"} {
+		if got := names[normalizeUsername(name)]; got != want {
+			t.Errorf("%q resolved to %q, want %q", name, got, want)
+		}
+	}
+}
+
+func TestLegacyCreatorLookup(t *testing.T) {
+	fakeAPI(t, map[string]string{
+		"/config":            testConfig,
+		"/users/zukk17":      `{"data":{"username":"Zukk17"}}`,
+		"/users/zukk17/sets": `{"data":[]}`,
+	})
+	if _, err := GetAllUserSets(testContext(), " ZUKK.17 "); err.Message != "" {
+		t.Fatal(err.Message)
+	}
+}
+
 func TestGetAllUserSets(t *testing.T) {
 	creator := `"creator":{"id":"u1","username":"Maker"}`
 	fakeAPI(t, map[string]string{

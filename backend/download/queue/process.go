@@ -24,6 +24,18 @@ func claimNextJob(ctx context.Context) (job database.DownloadQueueJob, found boo
 	ctx = logging.WithCurrentAction(ctx, claimAction)
 
 	job, found, claimErr := database.ClaimNextDownloadQueueJob(ctx, workerID)
+	if found && job.Status == "error" {
+		// The database retained a damaged job. job_finished removes it from the UI,
+		// so refresh the list once after skipping all consecutive damaged jobs.
+		for found && job.Status == "error" && claimErr.Message == "" {
+			job, found, claimErr = database.ClaimNextDownloadQueueJob(ctx, workerID)
+		}
+		if jobs, info := database.GetAllDownloadQueueJobs(ctx); info.Message == "" {
+			QueueBroadcaster.Publish(QueueEvent{Type: "queue_reordered", Jobs: jobs})
+		} else {
+			logging.LOGGER.Error().Timestamp().Str("error", info.Message).Msg("Failed to refresh queue after damaged downloads")
+		}
+	}
 	claimAction.Complete()
 	if claimErr.Message != "" {
 		logging.LOGGER.Error().Timestamp().Str("error", claimErr.Message).Msg("Failed to claim next Download Queue Job")

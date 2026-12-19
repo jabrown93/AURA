@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.4.8](https://github.com/jabrown93/AURA/compare/v2.4.7...v2.4.8) (2026-12-19)
+
+### Bug Fixes
+
+* **mediux:** resolve legacy creator names without rewriting saved data ([#240](https://github.com/jabrown93/AURA/issues/240)) ([3b81183](https://github.com/jabrown93/AURA/commit/3b81183465998f3d2e9a4f3ded04f2ba681f0df0))
+
+## [2.4.7](https://github.com/jabrown93/AURA/compare/v2.4.6...v2.4.7) (2026-12-19)
+
+### Bug Fixes
+
+* **queue:** isolate unreadable downloads on SQLite and PostgreSQL ([#239](https://github.com/jabrown93/AURA/issues/239)) ([e02b6bb](https://github.com/jabrown93/AURA/commit/e02b6bb07c573f4e97550afb0938b245ddaed8f9))
+
 ## [2.4.6](https://github.com/jabrown93/AURA/compare/v2.4.5...v2.4.6) (2026-12-19)
 
 ### Bug Fixes
