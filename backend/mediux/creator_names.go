@@ -27,6 +27,19 @@ func buildCreatorNames(listed []apiDirectoryCreator) map[string]string {
 		panic(err)
 	}
 	names := map[string]string{}
+	// A later rename makes the cutover username another alias for the same ID.
+	currentByID := map[string]string{}
+	for _, user := range listed {
+		if user.ID != "" && user.Username != "" {
+			currentByID[user.ID] = user.Username
+		}
+	}
+	for i, user := range cutover.Users {
+		if current := currentByID[user.ID]; current != "" {
+			names[normalizeUsername(user.Username)] = current
+			cutover.Users[i].Username = current
+		}
+	}
 	creators := append(cutover.Users, listed...)
 	for _, user := range creators {
 		if old := normalizeUsername(user.LegacyUsername); old != "" && user.Username != "" {

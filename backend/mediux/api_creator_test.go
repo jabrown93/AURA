@@ -5,6 +5,18 @@ import (
 	"testing"
 )
 
+func TestCreatorNamesReconcileCutoverByID(t *testing.T) {
+	renamed := apiDirectoryCreator{ID: "0050cd3c-8981-4026-8e40-7619f1480f5c", Username: "Zukk17New", LegacyUsername: "Zukk17"}
+	names := buildCreatorNames([]apiDirectoryCreator{renamed})
+	if names["zukk.17"] != "Zukk17New" || names["zukk17"] != "Zukk17New" {
+		t.Fatalf("legacy and cutover names resolved to %q and %q", names["zukk.17"], names["zukk17"])
+	}
+	names = buildCreatorNames([]apiDirectoryCreator{renamed, {ID: "another-id", Username: "Zukk17"}})
+	if names["zukk.17"] != "Zukk17New" || names["zukk17"] != "Zukk17" {
+		t.Fatalf("reassigned name resolved to %q, legacy to %q", names["zukk17"], names["zukk.17"])
+	}
+}
+
 func TestCreatorNamesPreferCurrentUsers(t *testing.T) {
 	names := buildCreatorNames([]apiDirectoryCreator{
 		{Username: "NewName", LegacyUsername: "My.Name"},
