@@ -32,29 +32,35 @@ func (p *PostgresDB) ClaimNextDownloadQueueJob(ctx context.Context, workerID str
 	if _, err = tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(1096110659)"); err != nil {
 		return DownloadQueueJob{}, false, postgresError("Failed to lock queue claim", err)
 	}
-	var job DownloadQueueJob
-	var payload []byte
-	err = tx.QueryRowContext(ctx, `WITH next AS (
+	for {
+		var job DownloadQueueJob
+		var payload []byte
+		err = tx.QueryRowContext(ctx, `WITH next AS (
 SELECT waiting.id FROM DownloadQueueJobs waiting WHERE waiting.status='pending'
 AND NOT EXISTS (SELECT 1 FROM DownloadQueueJobs running WHERE running.status='processing'
  AND running.tmdb_id=waiting.tmdb_id AND running.library_title=waiting.library_title AND running.edition=waiting.edition)
 ORDER BY waiting.created_at,waiting.id LIMIT 1 FOR UPDATE OF waiting SKIP LOCKED)
 UPDATE DownloadQueueJobs job SET status='processing',started_at=CURRENT_TIMESTAMP,worker_id=$1
 FROM next WHERE job.id=next.id RETURNING job.id,job.tmdb_id,job.library_title,job.edition,job.media_item_title,job.payload,job.status,job.created_at,job.started_at`, workerID).Scan(
-		&job.ID, &job.TMDB_ID, &job.LibraryTitle, &job.Edition, &job.MediaItemTitle, &payload, &job.Status, &job.CreatedAt, &job.StartedAt)
-	if errors.Is(err, sql.ErrNoRows) {
-		return DownloadQueueJob{}, false, logging.LogErrorInfo{}
+			&job.ID, &job.TMDB_ID, &job.LibraryTitle, &job.Edition, &job.MediaItemTitle, &payload, &job.Status, &job.CreatedAt, &job.StartedAt)
+		if errors.Is(err, sql.ErrNoRows) {
+			return DownloadQueueJob{}, false, postgresError("Failed to commit queue recovery", tx.Commit())
+		}
+		if err != nil {
+			return DownloadQueueJob{}, false, postgresError("Failed to claim download job", err)
+		}
+		if !job.decodePayload(payload) {
+			if _, err = tx.ExecContext(ctx, `UPDATE DownloadQueueJobs SET status='error', result_message=$2,
+			result_errors=jsonb_build_array($2::text), finished_at=CURRENT_TIMESTAMP WHERE id=$1`, job.ID, damagedQueueMessage); err != nil {
+				return DownloadQueueJob{}, false, postgresError("Failed to mark damaged download job", err)
+			}
+			continue
+		}
+		if err = tx.Commit(); err != nil {
+			return DownloadQueueJob{}, false, postgresError("Failed to commit queue claim", err)
+		}
+		return job, true, logging.LogErrorInfo{}
 	}
-	if err != nil {
-		return DownloadQueueJob{}, false, postgresError("Failed to claim download job", err)
-	}
-	if err = json.Unmarshal(payload, &job.Payload); err != nil {
-		return DownloadQueueJob{}, false, postgresError("Failed to decode claimed job", err)
-	}
-	if err = tx.Commit(); err != nil {
-		return DownloadQueueJob{}, false, postgresError("Failed to commit queue claim", err)
-	}
-	return job, true, logging.LogErrorInfo{}
 }
 
 // FinishDownloadQueueJob always stores JSON arrays, including empty error and warning lists.
@@ -92,9 +98,7 @@ FROM DownloadQueueJobs ORDER BY created_at,id`)
 		if err := rows.Scan(&job.ID, &job.TMDB_ID, &job.LibraryTitle, &job.Edition, &job.MediaItemTitle, &payload, &job.Status, &job.ResultMessage, &errorsJSON, &warningsJSON, &job.CreatedAt, &job.StartedAt, &job.FinishedAt); err != nil {
 			return jobs, postgresError("Failed to scan queued download", err)
 		}
-		if err := json.Unmarshal(payload, &job.Payload); err != nil {
-			return jobs, postgresError("Failed to decode queue payload", err)
-		}
+		job.decodePayload(payload)
 		if err := json.Unmarshal(errorsJSON, &job.ResultErrors); err != nil {
 			return jobs, postgresError("Failed to decode queue errors", err)
 		}
