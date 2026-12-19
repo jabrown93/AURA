@@ -86,6 +86,17 @@ func queuedByID(queued []models.DBSavedItem) map[string]models.DBSavedItem {
 	return got
 }
 
+func TestUpgradeKeepsHigherRankedLegacyCreator(t *testing.T) {
+	candidate := withImages(testSet("other", "second", "movie", 0, time.Time{}, "1"), "1", "poster")
+	saved := []models.DBSavedItem{savedItem("1", "movie", savedSet("old", "zukk.17", "movie", false, models.SelectedTypes{Poster: true}))}
+	queued := setupUpgradeTest(t, map[string]models.CreatorSetsResponse{"second": {MovieSets: []models.SetRef{candidate}}}, &saved)
+	config.Current.UserPreferences.FavoriteCreators = []string{"Zukk17", "second"}
+	result, err := UpgradeSavedSets(testContext())
+	if err.Message != "" || result.Checked != 1 || len(*queued) != 0 {
+		t.Fatalf("result %+v, queued %d, error %s", result, len(*queued), err.Message)
+	}
+}
+
 func TestUpgradeSavedSets(t *testing.T) {
 	day := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	posterAndBackdrop := models.SelectedTypes{Poster: true, Backdrop: true}

@@ -4,6 +4,7 @@ import (
 	"aura/config"
 	"aura/database"
 	"aura/logging"
+	"aura/mediux"
 	"aura/models"
 	"context"
 	"fmt"
@@ -66,6 +67,7 @@ func UpgradeSets(ctx context.Context, only []UpgradeItem) (result UpgradeSavedSe
 
 	// rankOf is the creator's rank from 0, a creator who isn't a favorite ranks last
 	rankOf := func(username string) int {
+		username = mediux.CurrentUsername(username)
 		for rank, favorite := range favorites {
 			if strings.EqualFold(favorite, username) {
 				return rank

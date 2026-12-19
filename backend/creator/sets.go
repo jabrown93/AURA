@@ -34,7 +34,7 @@ var getAllUserSets = mediux.GetAllUserSets
 
 // creatorSets returns the creator's sets, from MediUX if they aren't kept or are too old
 func creatorSets(ctx context.Context, username string, refresh bool) (models.CreatorSetsResponse, logging.LogErrorInfo) {
-	key := strings.ToLower(username)
+	key := strings.ToLower(mediux.CurrentUsername(username))
 	setsMu.Lock()
 	saved, ok := setsCache[key]
 	setsMu.Unlock()
@@ -384,7 +384,7 @@ func (f filter) savedWithOtherSet(set models.SetRef) bool {
 	return slices.ContainsFunc(set.ItemIDs, func(id string) bool {
 		item, ok := items[id]
 		return ok && len(item.DBSavedSets) > 0 && all(item.DBSavedSets, func(saved models.DBSavedSet) bool {
-			return saved.ID != set.ID && saved.UserCreated != f.query.Username
+			return saved.ID != set.ID && !strings.EqualFold(mediux.CurrentUsername(saved.UserCreated), mediux.CurrentUsername(f.query.Username))
 		})
 	})
 }

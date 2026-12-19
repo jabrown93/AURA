@@ -226,7 +226,9 @@ func downloadTimeline(buckets []database.DownloadEventBucket, since time.Time, p
 
 // creatorStats is the creators with the most sets, and how many sets came from favorite creators
 func creatorStats(creators []database.DownloadEventGroup, favorites []string) (stats CreatorStats) {
+	favorites = mediux.CurrentUsernames(favorites)
 	isFavorite := func(name string) bool {
+		name = mediux.CurrentUsername(name)
 		for _, favorite := range favorites {
 			if strings.EqualFold(favorite, name) {
 				return true

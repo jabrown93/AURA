@@ -105,20 +105,20 @@ func favoriteCreators(ctx context.Context, ranked []string) []string {
 	favorites := slices.Clone(ranked)
 	users, Err := getFollowing(ctx)
 	if Err.Message != "" {
-		return favorites
+		return mediux.CurrentUsernames(favorites)
 	}
 	hidden := map[string]bool{}
 	for _, user := range users {
 		if user.Hide {
-			hidden[strings.ToLower(user.Username)] = true
+			hidden[strings.ToLower(mediux.CurrentUsername(user.Username))] = true
 		}
 	}
 	for _, user := range users {
-		if user.Follow && !user.Hide && !slices.ContainsFunc(favorites, func(name string) bool { return strings.EqualFold(name, user.Username) }) {
+		if user.Follow && !user.Hide {
 			favorites = append(favorites, user.Username)
 		}
 	}
-	return slices.DeleteFunc(favorites, func(name string) bool { return hidden[strings.ToLower(name)] })
+	return slices.DeleteFunc(mediux.CurrentUsernames(favorites), func(name string) bool { return hidden[strings.ToLower(name)] })
 }
 
 // favoriteSetsByRank is each favorite creator's sets, by the TMDB ID of the items, in rank order

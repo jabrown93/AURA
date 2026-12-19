@@ -64,7 +64,7 @@ func GetAllUserSets(ctx context.Context, username string) (creatorSets models.Cr
 	}
 
 	// Creators are addressed by their lowercase username
-	userPath := "/users/" + url.PathEscape(strings.ToLower(username))
+	userPath := "/users/" + url.PathEscape(strings.ToLower(CurrentUsername(username)))
 	var profile apiCreatorProfile
 	if status, Err := getAPI(ctx, userPath, &profile, nil); Err.Message != "" {
 		if status == http.StatusNotFound {
