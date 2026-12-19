@@ -4,6 +4,7 @@ import (
 	"aura/config"
 	"aura/logging"
 	"aura/mediaserver"
+	"aura/mediux"
 	"context"
 )
 
@@ -16,6 +17,7 @@ func runHandleTempIgnoredItemsJobBody(ctx context.Context) {
 	ctx, ld := logging.CreateLoggingContext(ctx, "Cron Job")
 	action := ld.AddAction("Handle Temp Ignored Items", logging.LevelInfo)
 	ctx = logging.WithCurrentAction(ctx, action)
+	ctx = mediux.OncePerRun(ctx)
 	Err := mediaserver.HandleTempIgnoredItems(ctx)
 	if Err.Message != "" {
 		logging.LOGGER.Error().Timestamp().Str("error", Err.Message).

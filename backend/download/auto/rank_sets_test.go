@@ -47,3 +47,18 @@ func TestRankSets(t *testing.T) {
 		t.Error("RankSets should not reorder the sets it was given")
 	}
 }
+
+func TestRESTDownloadCountWinsOverRecency(t *testing.T) {
+	item := models.MediaItem{TMDB_ID: "1", Type: "movie"}
+	newer := testSet("new", "creator", "movie", 0, time.Unix(1000, 0))
+	popular := testSet("popular", "creator", "movie", 0, time.Unix(500, 0))
+	popular.Popularity = 120
+	newer.Popularity = 4
+	sets := []models.SetRef{newer, popular}
+	if got := RankSets(testContext(), item, sets); got[0].ID != "popular" {
+		t.Errorf("RankSets selected %s", got[0].ID)
+	}
+	if got, _, ok := bestSet(item, []map[string][]models.SetRef{{"1": sets}}, nil); !ok || got.ID != "popular" {
+		t.Errorf("bestSet selected %s", got.ID)
+	}
+}

@@ -1,15 +1,12 @@
 import type { TYPE_SORT_ORDER_OPTIONS } from "@/types/ui-options";
 
-// Sorts by MediUX rank, 1 is best and unranked 0 always goes last
+// REST returns download counts, so larger values are more popular.
 export const comparePopularity = (
-  rankA: number | undefined,
-  rankB: number | undefined,
+  countA: number | undefined,
+  countB: number | undefined,
   order: TYPE_SORT_ORDER_OPTIONS
 ): number => {
-  const a = rankA || Infinity;
-  const b = rankB || Infinity;
-  if (a === b) return 0;
-  if (a === Infinity) return 1;
-  if (b === Infinity) return -1;
-  return order === "desc" ? a - b : b - a;
+  const a = countA ?? 0;
+  const b = countB ?? 0;
+  return order === "desc" ? b - a : a - b;
 };

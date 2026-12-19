@@ -8,6 +8,7 @@ import (
 	"aura/logging"
 	"aura/mediux"
 	"aura/models"
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -62,6 +63,7 @@ func DownloadFromFavoriteCreators(ctx context.Context, items []models.MediaItem,
 		}
 		result.Checked++
 
+		loadFavoriteImages(ctx, logAction, item.TMDB_ID, setsByRank)
 		set, _, found := bestSet(item, setsByRank, nil)
 		if !found {
 			result.NoSet++
@@ -137,6 +139,21 @@ func favoriteSetsByRank(ctx context.Context, logAction *logging.LogAction, favor
 	return setsByRank
 }
 
+// REST creator pages list summaries. Load artwork only for candidates of a requested item.
+func loadFavoriteImages(ctx context.Context, logAction *logging.LogAction, id string, ranks []map[string][]models.SetRef) {
+	for _, byID := range ranks {
+		if len(byID[id]) == 0 {
+			continue
+		}
+		sets, err := mediux.LoadSetImages(ctx, byID[id])
+		if err.Message != "" {
+			logAction.AppendWarning(fmt.Sprintf("%s_%s", id, byID[id][0].UserCreated), err.Message)
+		}
+		// LoadSetImages returns successful candidates alongside the first error.
+		byID[id] = slices.DeleteFunc(sets, func(set models.SetRef) bool { return len(set.Images) == 0 })
+	}
+}
+
 // queuedItems is the items waiting in the Download Queue
 func queuedItems(ctx context.Context) map[string]bool {
 	queued := map[string]bool{}
@@ -163,7 +180,7 @@ func bestSet(item models.MediaItem, setsByRank []map[string][]models.SetRef, has
 			continue
 		}
 		slices.SortStableFunc(candidates, func(a, b models.SetRef) int {
-			if byRank := comparePopularity(a.PopularityGlobal, b.PopularityGlobal); byRank != 0 {
+			if byRank := comparePopularity(a, b); byRank != 0 {
 				return byRank
 			}
 			return b.DateUpdated.Compare(a.DateUpdated)
@@ -173,8 +190,12 @@ func bestSet(item models.MediaItem, setsByRank []map[string][]models.SetRef, has
 	return models.SetRef{}, 0, false
 }
 
-// comparePopularity puts the most popular first and the sets that aren't ranked last
-func comparePopularity(a, b int) int {
+// REST sets carry a download count. Legacy sets have an ordinal global rank instead.
+func comparePopularity(left, right models.SetRef) int {
+	if left.PopularityGlobal == 0 && right.PopularityGlobal == 0 {
+		return cmp.Compare(right.Popularity, left.Popularity)
+	}
+	a, b := left.PopularityGlobal, right.PopularityGlobal
 	switch {
 	case a == b:
 		return 0

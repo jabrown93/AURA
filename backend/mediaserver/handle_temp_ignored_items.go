@@ -101,18 +101,10 @@ func sendNotification(mediaItem models.MediaItem, setCount int, mainImage models
 	if config.Current.Notifications.NotificationTemplate.NewSetsAvailableForIgnoredItems.IncludeImage {
 		mediuxInfo, Err := mediux.GetBaseItemInfoByTMDB_ID(mediaItem.TMDB_ID, mediaItem.Type)
 		if Err.Message != "" {
-			imageURL = fmt.Sprintf("%s/%s?v=%s&key=jpg",
-				"https://images.mediux.io/assets",
-				mainImage.ID,
-				mainImage.Modified.Format("20060102150405"),
-			)
+			imageURL = mediux.NotificationImageURL(context.Background(), mainImage)
 		} else {
 			if mediuxInfo.TMDB_PosterPath == "" && mediuxInfo.TMDB_BackdropPath == "" {
-				imageURL = fmt.Sprintf("%s/%s?v=%s&key=jpg",
-					"https://images.mediux.io/assets",
-					mainImage.ID,
-					mainImage.Modified.Format("20060102150405"),
-				)
+				imageURL = mediux.NotificationImageURL(context.Background(), mainImage)
 			} else if mediuxInfo.TMDB_PosterPath != "" {
 				imageURL = mediuxInfo.TMDB_PosterPath
 			} else if mediuxInfo.TMDB_BackdropPath != "" {

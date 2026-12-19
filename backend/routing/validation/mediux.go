@@ -18,8 +18,8 @@ type ValidateMediuxInfo_Response struct {
 }
 
 // ValidateMediuxInfo godoc
-// @Summary      Validate Mediux Token
-// @Description  Validate the provided Mediux API token by attempting to connect to the Mediux site. This endpoint is used during the onboarding process to ensure that the Mediux settings entered by the user are correct and that a connection can be established. The response will indicate whether the connection was successful.
+// @Summary      Check MediUX availability
+// @Description  Check that the public MediUX API responds to the configuration request.
 // @Tags         Validation
 // @Accept       json
 // @Produce      json
@@ -32,7 +32,7 @@ type ValidateMediuxInfo_Response struct {
 // @Router       /api/validate/mediux [post]
 func ValidateMediuxInfo(w http.ResponseWriter, r *http.Request) {
 	ctx, ld := logging.CreateLoggingContext(r.Context(), r.URL.Path)
-	logAction := ld.AddAction("Validate Mediux Token", logging.LevelInfo)
+	logAction := ld.AddAction("Check MediUX API", logging.LevelInfo)
 	ctx = logging.WithCurrentAction(ctx, logAction)
 	var req ValidateMediuxInfo_Request
 	var response ValidateMediuxInfo_Response
@@ -43,20 +43,13 @@ func ValidateMediuxInfo(w http.ResponseWriter, r *http.Request) {
 		httpx.SendResponse(w, ld, response)
 		return
 	}
-	mediuxInfo := req.MediuxInfo
-
-	// If the MediUX Token is masked, retrieve the actual token from the config
-	if config.IsMaskedField(mediuxInfo.ApiToken) {
-		mediuxInfo.ApiToken = config.Current.Mediux.ApiToken
-	}
-
-	isValid, Err := mediux.ValidateToken(ctx, mediuxInfo.ApiToken)
+	Err = mediux.CheckAPI(ctx)
 	if Err.Message != "" {
 		httpx.SendResponse(w, ld, response)
 		return
 	}
 
-	response.Valid = isValid
-	response.Message = "Successfully validated Mediux token"
+	response.Valid = true
+	response.Message = "Successfully connected to MediUX"
 	httpx.SendResponse(w, ld, response)
 }

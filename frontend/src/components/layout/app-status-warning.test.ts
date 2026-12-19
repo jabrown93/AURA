@@ -15,8 +15,8 @@ test("reports unreachable and rejected MediUX states distinctly", () => {
     detail: "MediUX is unreachable. aura is running with reduced functionality and will reconnect automatically.",
   });
   assert.deepEqual(getDependencyWarning({ ...status, mediux_valid: false }), {
-    label: "MediUX token is invalid",
-    detail: "MediUX rejected configured token. Update it in settings to restore MediUX functionality.",
+    label: "MediUX API rejected the request",
+    detail: "Check the public MediUX API connection in settings.",
   });
 });
 

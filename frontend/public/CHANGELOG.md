@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.4.6](https://github.com/jabrown93/AURA/compare/v2.4.5...v2.4.6) (2026-12-19)
+
+### Bug Fixes
+
+* **mediux:** restore public sets and artwork after legacy API shutdown ([#238](https://github.com/jabrown93/AURA/issues/238)) ([7b43202](https://github.com/jabrown93/AURA/commit/7b43202be019a3540e938b3c87385b3a82530304))
+
 ## [2.4.5](https://github.com/jabrown93/AURA/compare/v2.4.4...v2.4.5) (2026-12-15)
 
 ## [2.4.4](https://github.com/jabrown93/AURA/compare/v2.4.3...v2.4.4) (2026-12-07)

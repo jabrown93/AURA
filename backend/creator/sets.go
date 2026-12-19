@@ -6,6 +6,7 @@ import (
 	"aura/mediux"
 	"aura/models"
 	"context"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -154,9 +155,19 @@ func Find(ctx context.Context, store *cache.MediaServerLibraryCache, q Query) (R
 		tabSets := map[string][]models.SetRef{TabShowSets: showSets, TabMovieSets: movieSets, TabCollectionSets: collectionSets}[q.Tab]
 		sortByTitleOrDate(tabSets, q, func(s models.SetRef) (string, time.Time) { return s.Title, setDate(s) })
 		start, end := page(&result, len(tabSets), q)
-		result.Sets = tabSets[start:end]
+		// REST creator lists only include summaries. Fetch bodies for the visible page.
+		loaded, extra, err := mediux.LoadSetImagesWithItems(ctx, tabSets[start:end])
+		if err.Message != "" {
+			return result, err
+		}
+		result.Sets = append(result.Sets, loaded...)
+		included := maps.Clone(sets.IncludedItems)
+		if included == nil {
+			included = map[string]models.IncludedItem{}
+		}
+		maps.Copy(included, extra)
 		for _, set := range result.Sets {
-			addIncludedItems(&result, set, sets.IncludedItems, library.itemsFor(set.Type))
+			addIncludedItems(&result, set, included, library.itemsFor(set.Type))
 		}
 	default:
 		result.Tab = TabBoxSets

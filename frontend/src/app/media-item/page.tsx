@@ -429,9 +429,8 @@ const MediaItemPage = () => {
       }
 
       if (sortOption === "popularity") {
-        // Use the MediUX-wide rank, as movie and collection sets are ranked separately
-        const byRank = comparePopularity(a.popularity_global, b.popularity_global, sortOrder);
-        // If the ranks are equal, sort by date
+        const byRank = comparePopularity(a.popularity, b.popularity, sortOrder);
+        // If the counts are equal, sort by date
         return byRank !== 0 ? byRank : dateB.getTime() - dateA.getTime();
       }
 

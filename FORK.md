@@ -70,6 +70,16 @@ the target upstream commit and compare.
 
 ## Decisions
 
+- **2026-12 MediUX public API backport**. Port the public REST reader through
+  upstream `91c3ae86`, live endpoints from `3d9b2055`, and TVDB lookup via
+  TMDB from `447f8031`. Keep the existing user-facing names and storage
+  schema. Legacy `Mediux.ApiToken` is optional and never sent. Public sets,
+  images and creator directories need no account. Account follows and hides
+  require the separate OAuth device flow and return empty lists until that
+  flow is ported. Local favorite creators still apply. Keep the upstream
+  marker unchanged until the complete sync.
+
+
 Dated so a later sync can revisit them.
 
 - **2026-11 sync (upstream v0.9.115 `273b6dab` → v0.9.120 `8114b204`)**

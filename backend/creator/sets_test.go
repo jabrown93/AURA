@@ -16,7 +16,7 @@ func testContext() context.Context {
 }
 
 func set(id, title string, updated time.Time, items ...string) models.SetRef {
-	return models.SetRef{PosterSet: models.PosterSet{BaseSetInfo: models.BaseSetInfo{ID: id, Title: title, UserCreated: "creator", DateUpdated: updated}}, ItemIDs: items}
+	return models.SetRef{PosterSet: models.PosterSet{Images: []models.ImageFile{}, BaseSetInfo: models.BaseSetInfo{ID: id, Title: title, UserCreated: "creator", DateUpdated: updated}}, ItemIDs: items}
 }
 
 // setupCreator has a Series library with shows 1 and 2, a Movies library with movies 10 and 11, and a creator with sets for some of them

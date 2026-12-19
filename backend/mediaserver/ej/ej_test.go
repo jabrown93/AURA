@@ -79,11 +79,12 @@ func newFakeJellyfin(t *testing.T) (*fakeJellyfin, *EJ) {
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
 
-	previousConfig, previousMediux := config.Current, mediux.MediuxApiURL
-	t.Cleanup(func() { config.Current, mediux.MediuxApiURL = previousConfig, previousMediux })
+	previousConfig, previousMediux := config.Current, mediux.ImagesURL
+	t.Cleanup(func() { config.Current, mediux.ImagesURL = previousConfig, previousMediux })
+	config.Current.Mediux.DownloadQuality = "optimized"
 	config.Current.MainMediaServer = "main"
 	config.Current.Images.CacheImages.Enabled = false
-	mediux.MediuxApiURL = mediuxServer.URL
+	mediux.ImagesURL = mediuxServer.URL
 
 	return f, &EJ{Config: config.Config_MediaServer{ID: "other", Type: "Jellyfin", URL: server.URL, ApiToken: "jf-token"}}
 }
@@ -124,9 +125,9 @@ func TestEJDownloadApplyImage(t *testing.T) {
 		}
 	}
 	for path, want := range map[string]string{
-		"/Items/200/Images/Primary": "image /assets/poster",
-		"/Items/201/Images/Primary": "image /assets/season",
-		"/Items/203/Images/Primary": "image /assets/card",
+		"/Items/200/Images/Primary": "image /assets/jpg/poster.jpg",
+		"/Items/201/Images/Primary": "image /assets/jpg/season.jpg",
+		"/Items/203/Images/Primary": "image /assets/jpg/card.jpg",
 	} {
 		if string(fake.uploads[path]) != want || fake.types[path] != "image/png" {
 			t.Errorf("%s got %q as %q, want %q as image/png", path, fake.uploads[path], fake.types[path], want)

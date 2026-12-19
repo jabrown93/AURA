@@ -4,8 +4,11 @@ import (
 	"aura/config"
 	"aura/database"
 	"aura/logging"
+	"aura/mediux"
 	"aura/models"
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"testing"
 	"time"
@@ -24,19 +27,37 @@ func testSet(id, user, setType string, popularity int, updated time.Time, items 
 }
 
 func TestDownloadFromFavoriteCreators(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer server.Close()
+	previousURL := mediux.MediuxApiURL
+	mediux.MediuxApiURL = server.URL
+	t.Cleanup(func() { mediux.MediuxApiURL = previousURL })
+	// Supply image bodies for these fixtures so rankings never use a live network.
+	artwork := func(id, user, kind string, popularity int, updated time.Time, items ...string) models.SetRef {
+		set := testSet(id, user, kind, popularity, updated, items...)
+		for _, item := range items {
+			set.Images = append(set.Images, models.ImageFile{ID: "poster-" + item, Type: "poster", ItemTMDB_ID: item})
+		}
+		return set
+	}
 	day := func(d int) time.Time { return time.Date(2026, 1, d, 0, 0, 0, 0, time.UTC) }
 	creatorSets := map[string]models.CreatorSetsResponse{
 		"first": {MovieSets: []models.SetRef{
-			testSet("first-unranked-new", "first", "movie", 0, day(9), "1"),
-			testSet("first-rank-50", "first", "movie", 50, day(1), "1"),
-			testSet("first-rank-10", "first", "movie", 10, day(2), "1"),
+			artwork("first-unranked-new", "first", "movie", 0, day(9), "1"),
+			artwork("first-rank-50", "first", "movie", 50, day(1), "1"),
+			artwork("first-rank-10", "first", "movie", 10, day(2), "1"),
 		}},
 		"second": {
-			MovieSets: []models.SetRef{testSet("second-movie", "second", "movie", 1, day(1), "1", "2")},
-			ShowSets:  []models.SetRef{testSet("second-show", "second", "show", 0, day(1), "3")},
+			MovieSets: []models.SetRef{
+				artwork("second-movie", "second", "movie", 1, day(1), "1", "2"),
+				testSet("unavailable", "second", "movie", 1, day(2), "1", "2"),
+			},
+			ShowSets: []models.SetRef{artwork("second-show", "second", "show", 0, day(1), "3")},
 		},
-		"followed": {MovieSets: []models.SetRef{testSet("followed-movie", "followed", "movie", 0, day(1), "4")}},
-		"hidden":   {MovieSets: []models.SetRef{testSet("hidden-movie", "hidden", "movie", 0, day(1), "5")}},
+		"followed": {MovieSets: []models.SetRef{artwork("followed-movie", "followed", "movie", 0, day(1), "4")}},
+		"hidden":   {MovieSets: []models.SetRef{artwork("hidden-movie", "hidden", "movie", 0, day(1), "5")}},
 	}
 
 	queued := []models.DBSavedItem{}

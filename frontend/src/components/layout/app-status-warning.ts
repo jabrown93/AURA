@@ -26,8 +26,8 @@ export const getDependencyWarning = (status: DependencyStatus | null): Dependenc
   }
   if (status.mediux_valid === false) {
     return {
-      label: "MediUX token is invalid",
-      detail: "MediUX rejected configured token. Update it in settings to restore MediUX functionality.",
+      label: "MediUX API rejected the request",
+      detail: "Check the public MediUX API connection in settings.",
     };
   }
   return null;

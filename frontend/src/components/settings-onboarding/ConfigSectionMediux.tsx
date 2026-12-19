@@ -13,7 +13,6 @@ import {
 import { PopoverHelp } from "@/components/shared/popover-help";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
@@ -51,8 +50,8 @@ export const ConfigSectionMediux: React.FC<ConfigSectionMediuxProps> = ({
   const prevErrorsRef = useRef<string>("");
 
   const [runningRemoteValidation, setRunningRemoteValidation] = useState(false);
-  const [remoteTokenError, setRemoteTokenError] = useState<string | null>(null);
-  const [testingToken, setTestingToken] = useState(false);
+  const [remoteError, setRemoteError] = useState<string | null>(null);
+  const [testingConnection, setTestingConnection] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState<ConfigConnectionStatus>({
     status: "unknown",
     color: GetConnectionColor("unknown"),
@@ -61,14 +60,12 @@ export const ConfigSectionMediux: React.FC<ConfigSectionMediuxProps> = ({
   // Validation (local + remote)
   const errors = React.useMemo(() => {
     const errs: Partial<Record<keyof AppConfigMediux, string>> = {};
-    if (!value.api_token.trim()) errs.api_token = "Token is required.";
     if (!value.download_quality.trim()) errs.download_quality = "Select a download quality.";
     else if (!QUALITY_OPTIONS.includes(value.download_quality as (typeof QUALITY_OPTIONS)[number]))
       errs.download_quality = "Invalid quality option.";
-    // Merge remote error (overrides local message for Token if present)
-    if (remoteTokenError) errs.api_token = remoteTokenError;
+    if (remoteError) errs.api_token = remoteError;
     return errs;
-  }, [value.api_token, value.download_quality, remoteTokenError]);
+  }, [value.download_quality, remoteError]);
 
   // Errors that turn the card red
   const displayErrors = React.useMemo(
@@ -86,27 +83,16 @@ export const ConfigSectionMediux: React.FC<ConfigSectionMediuxProps> = ({
     errorsUpdate(errors);
   }, [errors, errorsUpdate]);
 
-  // Reset remote error and connection status when token text changes
-  useEffect(() => {
-    setRemoteTokenError(null);
-    setConnectionStatus({ status: "unknown", color: GetConnectionColor("unknown") });
-  }, [value.api_token]);
-
-  // Report whether the token has been checked and works
+  // Report whether the connection has been checked and works
   useEffect(() => {
     onConnectionVerifiedChange?.(connectionStatus.status === "ok" && !runningRemoteValidation, runningRemoteValidation);
   }, [connectionStatus.status, runningRemoteValidation, onConnectionVerifiedChange]);
 
   const runRemoteValidation = useCallback(
     async (showToast = true) => {
-      // Nothing to check without a token
-      if (!value.api_token.trim()) {
-        setConnectionStatus({ status: "unknown", color: GetConnectionColor("unknown") });
-        return;
-      }
       setRunningRemoteValidation(true);
 
-      setTestingToken(true);
+      setTestingConnection(true);
       const start = Date.now();
       const { valid, message } = await ValidateMediuxInfo(value, showToast);
       const elapsed = Date.now() - start;
@@ -116,18 +102,18 @@ export const ConfigSectionMediux: React.FC<ConfigSectionMediuxProps> = ({
         await new Promise((resolve) => setTimeout(resolve, minDelay - elapsed));
       }
 
-      setTestingToken(false);
+      setTestingConnection(false);
 
       if (valid) {
-        setRemoteTokenError(null);
+        setRemoteError(null);
         setConnectionStatus({ status: "ok", color: GetConnectionColor("ok") });
       } else {
-        setRemoteTokenError(message || "Token invalid");
+        setRemoteError(message || "MediUX unavailable");
         setConnectionStatus({ status: "error", color: GetConnectionColor("error") });
       }
       setRunningRemoteValidation(false);
     },
-    [value, setRemoteTokenError, setTestingToken]
+    [value, setRemoteError, setTestingConnection]
   );
 
   // If the config is already loaded, we can run validation
@@ -160,35 +146,17 @@ export const ConfigSectionMediux: React.FC<ConfigSectionMediuxProps> = ({
           variant="outline"
           size="sm"
           hidden={editing && !showActions}
-          disabled={(editing && !showActions) || testingToken}
+          disabled={(editing && !showActions) || testingConnection}
           onClick={() => runRemoteValidation()}
           className="cursor-pointer hover:text-primary"
         >
-          {testingToken ? "Testing..." : "Test Token"}
+          {testingConnection ? "Testing..." : "Test connection"}
         </Button>
       </div>
-      {/* Token */}
-      <div className={cn("space-y-1 border rounded-md p-3 transition")}>
-        <div className="flex items-center justify-between">
-          <Label>Token</Label>
-          {editing && (
-            <PopoverHelp ariaLabel="help-mediux-token">
-              <p>MediUX API token. Paste the personal token generated from your MediUX account.</p>
-            </PopoverHelp>
-          )}
-        </div>
-        <Input
-          disabled={!editing}
-          placeholder="MediUX API token"
-          value={value.api_token}
-          onChange={(e) => onChange("api_token", e.target.value)}
-          onBlur={() => {
-            runRemoteValidation();
-          }}
-          className={cn(dirtyFields.api_token && "border-amber-500")}
-        />
-        {errors.api_token && <p className="text-xs text-red-500">{errors.api_token}</p>}
-      </div>
+      <p className="text-sm text-muted-foreground">
+        Public sets and images are available without a MediUX token. Account follows and hides are unavailable.
+      </p>
+      {remoteError && <p className="text-xs text-red-500">{remoteError}</p>}
 
       {/* Download Quality */}
       <div className="space-y-1 border rounded-md p-3 transition">

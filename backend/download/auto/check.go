@@ -6,6 +6,7 @@ import (
 	"aura/database"
 	"aura/logging"
 	"aura/mediaserver"
+	"aura/mediux"
 	"aura/models"
 	"aura/utils"
 	"context"
@@ -67,7 +68,7 @@ func CheckAllItems(ctx context.Context) (Err logging.LogErrorInfo) {
 		itemCtx, ld := logging.CreateLoggingContext(context.Background(), "AutoDownload - Check For Updates")
 		itemAction := ld.AddAction(fmt.Sprintf("Checking Item %s", utils.MediaItemInfo(item.MediaItem)), logging.LevelInfo)
 		itemCtx = logging.WithCurrentAction(itemCtx, itemAction)
-		result := CheckItem(itemCtx, item)
+		result := CheckItem(mediux.SameRun(ctx, itemCtx), item)
 		switch result.OverallResult {
 		case "error":
 			errorCount++
