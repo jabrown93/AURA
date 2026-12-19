@@ -143,11 +143,10 @@ func runPreFlight() (success bool) {
 	config.MediaServerValid = true
 	config.MediaServerReachable = true
 
-	// Validate MediUX Token
-	config.SetAppLoadingStep("Validating MediUX Token")
+	// Check MediUX API
+	config.SetAppLoadingStep("Checking MediUX API")
 	mediuxErr := waitUntilReady("MediUX", "Waiting for MediUX", func() logging.LogErrorInfo {
-		_, Err := mediux.ValidateToken(ctx, config.Current.Mediux.ApiToken)
-		return Err
+		return mediux.CheckAPI(ctx)
 	})
 	if mediuxErr.Message != "" {
 		// Fork: a MediUX outage starts degraded and is rechecked in the background; only a
@@ -319,9 +318,6 @@ func runWarmup() (success bool) {
 	// Check MediUX Site Link Availability immediately on startup
 	config.SetAppLoadingStep("Checking MediUX Site Link Availability")
 	mediux.CheckSiteLinkAvailability()
-
-	// Initialize MediUX WebSocket Listener
-	//go autodownload.StartMediuxWebSocketClient()
 
 	// Initialize Media Server WebSocket Listener (if supported)
 	autodownload.StartOrRestartPlexWebSocketClient()

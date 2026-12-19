@@ -95,7 +95,7 @@ func SendNotification(
 		imageURL = getImageURLFromPosterSet(posterSet, tmdbPoster, tmdbBackdrop)
 		// An update shows the first image it downloaded
 		if (source == models.SourceAutoDownload || source == models.SourceSonarrWebhook) && len(downloaded) > 0 {
-			imageURL = fmt.Sprintf("%s/%s?v=%s&key=jpg", "https://images.mediux.io/assets", downloaded[0].ID, downloaded[0].Modified.Format("20060102150405"))
+			imageURL = mediux.NotificationImageURL(context.Background(), downloaded[0])
 		}
 	}
 
@@ -158,25 +158,25 @@ func getImageURLFromPosterSet(posterSet models.DBPosterSetDetail, tmdbPoster, tm
 	for _, img := range posterSet.Images {
 		switch img.Type {
 		case "poster":
-			posterURL = mediux.GetImageURLFromSrc(img.Src)
+			posterURL = mediux.NotificationImageURL(context.Background(), models.ImageFile{ID: img.ID})
 			if item_tmdb_id == "" {
 				item_tmdb_id = img.ItemTMDB_ID
 			}
 		case "backdrop":
-			backdropURL = mediux.GetImageURLFromSrc(img.Src)
+			backdropURL = mediux.NotificationImageURL(context.Background(), models.ImageFile{ID: img.ID})
 			if item_tmdb_id == "" {
 				item_tmdb_id = img.ItemTMDB_ID
 			}
 		case "seasonPoster":
 			if seasonURL == "" {
-				seasonURL = mediux.GetImageURLFromSrc(img.Src)
+				seasonURL = mediux.NotificationImageURL(context.Background(), models.ImageFile{ID: img.ID})
 				if item_tmdb_id == "" {
 					item_tmdb_id = img.ItemTMDB_ID
 				}
 			}
 		case "titlecard":
 			if titlecardURL == "" {
-				titlecardURL = mediux.GetImageURLFromSrc(img.Src)
+				titlecardURL = mediux.NotificationImageURL(context.Background(), models.ImageFile{ID: img.ID})
 				if item_tmdb_id == "" {
 					item_tmdb_id = img.ItemTMDB_ID
 				}

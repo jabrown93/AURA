@@ -124,7 +124,7 @@ func startForkJobs() {
 	}
 }
 
-// recheckMediuxUntilReachable re-validates the MediUX token after a degraded start and rebuilds
+// recheckMediuxUntilReachable rechecks the public MediUX API after a degraded start and rebuilds
 // the MediUX-derived caches once it answers. It doesn't re-run warmup, which would duplicate jobs
 // and listeners on an already-loaded app.
 func recheckMediuxUntilReachable() {
@@ -135,7 +135,7 @@ func recheckMediuxUntilReachable() {
 		ctx, ld := logging.CreateLoggingContext(context.Background(), "MediUX Recheck")
 		action := ld.AddAction("Rechecking MediUX Availability", logging.LevelInfo)
 		ctx = logging.WithCurrentAction(ctx, action)
-		_, Err := mediux.ValidateToken(ctx, config.Current.Mediux.ApiToken)
+		Err := mediux.CheckAPI(ctx)
 		done := false
 		switch {
 		case Err.Message == "":

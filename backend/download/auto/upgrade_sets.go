@@ -89,6 +89,7 @@ func UpgradeSets(ctx context.Context, only []UpgradeItem) (result UpgradeSavedSe
 		}
 		result.Checked++
 
+		loadFavoriteImages(ctx, logAction, item.MediaItem.TMDB_ID, setsByRank)
 		upgrades := upgradeItemTypes(item, defaults.ForSetType(item.MediaItem.Type), setsByRank, rankOf)
 		if len(upgrades) == 0 {
 			continue

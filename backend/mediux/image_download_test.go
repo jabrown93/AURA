@@ -1,10 +1,22 @@
 package mediux
 
 import (
+	"aura/utils"
 	"bytes"
 	"os"
 	"testing"
 )
+
+func TestAVIFThumbnailCache(t *testing.T) {
+	folder := t.TempDir()
+	const base = "thumbnail_20260101000000"
+	want := []byte("avif data")
+	cacheImage(folder, base+utils.GetExtensionFromContentType("image/avif"), want)
+	data, imageType, found := readCachedImage(folder, base)
+	if !found || imageType != "image/avif" || !bytes.Equal(data, want) {
+		t.Fatalf("cached thumbnail = %q, %q, found %v", data, imageType, found)
+	}
+}
 
 func TestImageCache(t *testing.T) {
 	folder := t.TempDir()

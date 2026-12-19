@@ -32,6 +32,8 @@ func CreateFolderIfNotExists(ctx context.Context, folderPath string) (Err loggin
 // empty content types, since JPEG is the most common MediUX image format.
 func GetExtensionFromContentType(contentType string) string {
 	switch contentType {
+	case "image/avif":
+		return ".avif"
 	case "image/png":
 		return ".png"
 	case "image/webp":

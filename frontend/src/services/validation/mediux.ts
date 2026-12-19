@@ -22,14 +22,14 @@ export const ValidateMediuxInfo = async (
     const response = await apiClient.post<APIResponse<ValidateMediuxInfo_Response>>(`/validate/mediux`, req);
 
     if (response.data.status === "error") {
-      const msg = response.data.error?.message || "Couldn't connect to MediUX. Check the Token";
+      const msg = response.data.error?.message || "Couldn't connect to MediUX.";
       if (showToast) toast.error(msg);
       return { valid: false, message: msg };
     }
 
     const data = response.data.data;
     if (!data) {
-      const msg = "Couldn't connect to MediUX. Check the Token";
+      const msg = "Couldn't connect to MediUX.";
       if (showToast) toast.error(msg);
       return { valid: false, message: msg };
     }
@@ -38,7 +38,7 @@ export const ValidateMediuxInfo = async (
     return data;
   } catch (error) {
     const errorResponse = ReturnErrorMessage<ValidateMediuxInfo_Response>(error);
-    const msg = errorResponse.error?.message || "Couldn't connect to MediUX. Check the Token";
+    const msg = errorResponse.error?.message || "Couldn't connect to MediUX.";
     if (showToast) toast.error(msg);
     return { valid: false, message: msg };
   }

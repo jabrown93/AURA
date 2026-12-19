@@ -4,6 +4,7 @@ import (
 	"aura/config"
 	"aura/logging"
 	"aura/mediaserver"
+	"aura/mediux"
 	"aura/statistics"
 	"context"
 )
@@ -17,6 +18,7 @@ func runRefreshMediaItemsAndCollectionsJobBody(ctx context.Context) {
 	ctx, ld := logging.CreateLoggingContext(ctx, "Cron Job")
 	action := ld.AddAction("Refresh Media Items and Collections", logging.LevelInfo)
 	ctx = logging.WithCurrentAction(ctx, action)
+	ctx = mediux.OncePerRun(ctx)
 	if mediaserver.GetAllLibrarySectionsAndItems(ctx, true) {
 		statistics.RecordLibrarySnapshot(ctx)
 	}

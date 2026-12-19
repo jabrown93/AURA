@@ -655,8 +655,8 @@ func checkConfigDifferences_Mediux(ctx context.Context, oldMediux config.Config_
 	}
 
 	// Check to see if we can validate the MediUX token with the new config
-	mediuxTokenValid, mediuxErr := mediux.ValidateToken(ctx, newMediux.ApiToken)
-	if mediuxErr.Message != "" || !mediuxTokenValid {
+	mediuxErr := mediux.CheckAPI(ctx)
+	if mediuxErr.Message != "" {
 		newValid = false
 	}
 

@@ -35,7 +35,7 @@ func RankSets(ctx context.Context, item models.MediaItem, sets []models.SetRef) 
 		if byCreator := creatorRank(a.UserCreated) - creatorRank(b.UserCreated); byCreator != 0 {
 			return byCreator
 		}
-		if byRank := comparePopularity(a.PopularityGlobal, b.PopularityGlobal); byRank != 0 {
+		if byRank := comparePopularity(a, b); byRank != 0 {
 			return byRank
 		}
 		return b.DateUpdated.Compare(a.DateUpdated)

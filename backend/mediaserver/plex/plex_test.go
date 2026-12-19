@@ -59,6 +59,7 @@ func newFakePlex(t *testing.T) (*fakePlex, *Plex) {
 	// Not the main media server, so nothing is saved locally or in the main cache
 	previous := config.Current
 	t.Cleanup(func() { config.Current = previous })
+	config.Current.Mediux.DownloadQuality = "optimized"
 	config.Current.MainMediaServer = "main"
 	return f, &Plex{Config: config.Config_MediaServer{ID: "other", Type: "Plex", URL: server.URL, ApiToken: "plex-token"}}
 }
@@ -142,7 +143,7 @@ func TestPlexApplyImageAndRate(t *testing.T) {
 		}
 	}
 	// The image is applied from its MediUX URL
-	if !strings.Contains(fake.changes[0], "url=https%3A%2F%2Fimages.mediux.io%2Fassets%2Fposter") {
+	if !strings.Contains(fake.changes[0], "url=https%3A%2F%2Fimg.mediux.io%2Fassets%2Fjpg%2Fposter.jpg") {
 		t.Errorf("the poster should be applied from MediUX, got %q", fake.changes[0])
 	}
 }
