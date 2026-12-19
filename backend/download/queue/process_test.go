@@ -10,6 +10,50 @@ import (
 	"time"
 )
 
+type damagedQueueDB struct {
+	database.DB
+	claims []database.DownloadQueueJob
+}
+
+func (db *damagedQueueDB) ClaimNextDownloadQueueJob(context.Context, string) (database.DownloadQueueJob, bool, logging.LogErrorInfo) {
+	if len(db.claims) == 0 {
+		return database.DownloadQueueJob{}, false, logging.LogErrorInfo{}
+	}
+	job := db.claims[0]
+	db.claims = db.claims[1:]
+	return job, true, logging.LogErrorInfo{}
+}
+
+func (db *damagedQueueDB) GetAllDownloadQueueJobs(context.Context) ([]database.DownloadQueueJob, logging.LogErrorInfo) {
+	return []database.DownloadQueueJob{{ID: 1, Status: "error", ResultMessage: "Unreadable"}}, logging.LogErrorInfo{}
+}
+
+func TestClaimPublishesDamagedJobs(t *testing.T) {
+	old := database.Client
+	t.Cleanup(func() { database.Client = old })
+	events := QueueBroadcaster.Subscribe()
+	defer QueueBroadcaster.Unsubscribe(events)
+	for _, valid := range []bool{false, true} {
+		db := &damagedQueueDB{claims: []database.DownloadQueueJob{{ID: 1, Status: "error"}}}
+		if valid {
+			db.claims = append(db.claims, database.DownloadQueueJob{ID: 2, Status: "processing"})
+		}
+		database.Client = db
+		job, found := claimNextJob(context.Background())
+		if found != valid || (valid && job.ID != 2) {
+			t.Fatalf("unexpected claim: %+v %v", job, found)
+		}
+		select {
+		case event := <-events:
+			if event.Type != "queue_reordered" || len(event.Jobs) != 1 || event.Jobs[0].ResultMessage != "Unreadable" {
+				t.Fatalf("unexpected recovery event: %+v", event)
+			}
+		default:
+			t.Fatal("missing recovery event")
+		}
+	}
+}
+
 func TestImagesToSave(t *testing.T) {
 	day := func(d int) time.Time { return time.Date(2026, 1, d, 0, 0, 0, 0, time.UTC) }
 	setImages := []models.ImageFile{

@@ -48,8 +48,12 @@ FROM next WHERE job.id=next.id RETURNING job.id,job.tmdb_id,job.library_title,jo
 	if err != nil {
 		return DownloadQueueJob{}, false, postgresError("Failed to claim download job", err)
 	}
-	if err = json.Unmarshal(payload, &job.Payload); err != nil {
-		return DownloadQueueJob{}, false, postgresError("Failed to decode claimed job", err)
+	if !job.decodePayload(payload) {
+		if _, err = tx.ExecContext(ctx, `UPDATE DownloadQueueJobs SET status='error', result_message=$2,
+			result_errors=jsonb_build_array($2::text), finished_at=CURRENT_TIMESTAMP WHERE id=$1`, job.ID, damagedQueueMessage); err != nil {
+			return DownloadQueueJob{}, false, postgresError("Failed to mark damaged download job", err)
+		}
+		job.Status = "error"
 	}
 	if err = tx.Commit(); err != nil {
 		return DownloadQueueJob{}, false, postgresError("Failed to commit queue claim", err)
@@ -92,9 +96,7 @@ FROM DownloadQueueJobs ORDER BY created_at,id`)
 		if err := rows.Scan(&job.ID, &job.TMDB_ID, &job.LibraryTitle, &job.Edition, &job.MediaItemTitle, &payload, &job.Status, &job.ResultMessage, &errorsJSON, &warningsJSON, &job.CreatedAt, &job.StartedAt, &job.FinishedAt); err != nil {
 			return jobs, postgresError("Failed to scan queued download", err)
 		}
-		if err := json.Unmarshal(payload, &job.Payload); err != nil {
-			return jobs, postgresError("Failed to decode queue payload", err)
-		}
+		job.decodePayload(payload)
 		if err := json.Unmarshal(errorsJSON, &job.ResultErrors); err != nil {
 			return jobs, postgresError("Failed to decode queue errors", err)
 		}
