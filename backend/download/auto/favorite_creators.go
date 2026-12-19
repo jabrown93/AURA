@@ -63,10 +63,7 @@ func DownloadFromFavoriteCreators(ctx context.Context, items []models.MediaItem,
 		}
 		result.Checked++
 
-		if err := loadFavoriteImages(ctx, item.TMDB_ID, setsByRank); err.Message != "" {
-			logAction.AppendWarning(item.Title, err.Message)
-			continue
-		}
+		loadFavoriteImages(ctx, logAction, item.TMDB_ID, setsByRank)
 		set, _, found := bestSet(item, setsByRank, nil)
 		if !found {
 			result.NoSet++
@@ -143,18 +140,18 @@ func favoriteSetsByRank(ctx context.Context, logAction *logging.LogAction, favor
 }
 
 // REST creator pages list summaries. Load artwork only for candidates of a requested item.
-func loadFavoriteImages(ctx context.Context, id string, ranks []map[string][]models.SetRef) logging.LogErrorInfo {
+func loadFavoriteImages(ctx context.Context, logAction *logging.LogAction, id string, ranks []map[string][]models.SetRef) {
 	for _, byID := range ranks {
 		if len(byID[id]) == 0 {
 			continue
 		}
 		sets, err := mediux.LoadSetImages(ctx, byID[id])
 		if err.Message != "" {
-			return err
+			logAction.AppendWarning(fmt.Sprintf("%s_%s", id, byID[id][0].UserCreated), err.Message)
 		}
+		// LoadSetImages returns successful candidates alongside the first error.
 		byID[id] = slices.DeleteFunc(sets, func(set models.SetRef) bool { return len(set.Images) == 0 })
 	}
-	return logging.LogErrorInfo{}
 }
 
 // queuedItems is the items waiting in the Download Queue

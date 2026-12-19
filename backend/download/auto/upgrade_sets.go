@@ -91,10 +91,7 @@ func UpgradeSets(ctx context.Context, only []UpgradeItem) (result UpgradeSavedSe
 		}
 		result.Checked++
 
-		if err := loadFavoriteImages(ctx, item.MediaItem.TMDB_ID, setsByRank); err.Message != "" {
-			logAction.AppendWarning(item.MediaItem.Title, err.Message)
-			continue
-		}
+		loadFavoriteImages(ctx, logAction, item.MediaItem.TMDB_ID, setsByRank)
 		upgrades := upgradeItemTypes(item, defaults.ForSetType(item.MediaItem.Type), setsByRank, rankOf)
 		if len(upgrades) == 0 {
 			continue

@@ -65,15 +65,11 @@ func getAPI(ctx context.Context, apiPath string, data any, meta any) (status int
 
 	body, status, Err := getAPIBody(ctx, apiPath)
 	if Err.Message != "" {
-		logAction.SetErrorFromInfo(Err)
-		return status, *logAction.Error
+		// Callers decide whether a missing set or optional lookup fails the route.
+		logAction.AppendResult("status_code", status)
+		return status, Err
 	}
-
-	if Err := decodeAPIResponse(apiPath, body, data, meta); Err.Message != "" {
-		logAction.SetErrorFromInfo(Err)
-		return status, *logAction.Error
-	}
-	return status, logging.LogErrorInfo{}
+	return status, decodeAPIResponse(apiPath, body, data, meta)
 }
 
 // decodeAPIResponse reads a response's data into data, and its meta into meta when given
