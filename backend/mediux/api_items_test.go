@@ -1,6 +1,7 @@
 package mediux
 
 import (
+	"aura/logging"
 	"aura/models"
 	"testing"
 )
@@ -20,7 +21,13 @@ func TestGetShowItemSets(t *testing.T) {
 "externalIds":{"imdb":"tt1","tvdb":"55","trakt":"123"},"metadataImages":{"poster":{"id":"m1","extension":"avif"},"backdrop":null}}}`,
 	})
 
-	sets, included, Err := GetShowItemSets(testContext(), "100", "Series", "")
+	ctx := testContext()
+	sets, included, Err := GetShowItemSets(ctx, "100", "Series", "")
+	action := logging.CurrentActionFromContext(ctx)
+	action.Complete()
+	if action.Error != nil {
+		t.Fatalf("deleted set failed the route: %v", action.Error)
+	}
 	if Err.Message != "" {
 		t.Fatal(Err.Message)
 	}
