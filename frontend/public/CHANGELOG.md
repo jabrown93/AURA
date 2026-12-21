@@ -1,5 +1,7 @@
 # Changelog
 
+## [2.4.10](https://github.com/jabrown93/AURA/compare/v2.4.9...v2.4.10) (2026-12-21)
+
 ## [2.4.9](https://github.com/jabrown93/AURA/compare/v2.4.8...v2.4.9) (2026-12-19)
 
 ### Bug Fixes
