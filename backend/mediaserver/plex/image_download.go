@@ -63,7 +63,7 @@ func (p *Plex) DownloadApplyImageToMediaItem(ctx context.Context, item *models.M
 	// Fork: keep the static asset even when TCM owns the Plex upload.
 	if saveKometa {
 		key, kometaErr := saveImageKometa(ctx, p, item, imageFile, imageData)
-		if imageFile.Type == "titlecard" && keepTCMCard(ctx, key, logAction) {
+		if imageFile.Type == "titlecard" && (kometaErr.Message != "" || keepTCMCard(ctx, key, logAction)) {
 			return kometaErr
 		}
 		if kometaErr.Message != "" {

@@ -72,4 +72,8 @@ func TestTCMTitlecardPriority(t *testing.T) {
 	if e := p.DownloadApplyImageToMediaItem(testContext(), show, card); e.Message != "" || len(fake.changes) != 2 {
 		t.Fatalf("disabled integration should apply static artwork: %v %v", e, fake.changes)
 	}
+	config.Current.Images.Kometa.AssetDirectory = filepath.Join(root, "card_00010101000000.jpg")
+	if e := p.DownloadApplyImageToMediaItem(testContext(), show, card); e.Message == "" || len(fake.changes) != 2 {
+		t.Fatalf("failed titlecard write should fail before Plex upload: %v %v", e, fake.changes)
+	}
 }
