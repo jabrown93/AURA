@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.4.13](https://github.com/jabrown93/AURA/compare/v2.4.12...v2.4.13) (2026-12-29)
+
+### Bug Fixes
+
+* **plex:** retry missing Kometa title cards during automatic downloads ([#243](https://github.com/jabrown93/AURA/issues/243)) ([fe4130b](https://github.com/jabrown93/AURA/commit/fe4130bfa3148090643a86e275f51da05bd1a00b))
+
 ## [2.4.12](https://github.com/jabrown93/AURA/compare/v2.4.11...v2.4.12) (2026-12-29)
 
 ### Bug Fixes
