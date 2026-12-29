@@ -33,9 +33,8 @@ var illegalFilesystemChars = regexp.MustCompile(`[<>:"/\\|?*\x00-\x1f]`)
 //	<AssetDirectory>/<ASSET_NAME>/S##E##.jpg      (episode title cards)
 //
 // where ASSET_NAME is the exact name of the folder the movie file lives in, or the show's
-// folder name. It is intentionally non-fatal to the caller: any error is returned so the
-// apply flow can log a warning and continue.
-func saveImageKometa(ctx context.Context, p *Plex, item *models.MediaItem, imageFile models.ImageFile, imageData []byte) logging.LogErrorInfo {
+// folder name. Returns the relative asset key without the extension for TCM.
+func saveImageKometa(ctx context.Context, p *Plex, item *models.MediaItem, imageFile models.ImageFile, imageData []byte) (string, logging.LogErrorInfo) {
 	ctx, logAction := logging.AddSubActionToContext(ctx, fmt.Sprintf(
 		"Plex: Saving Kometa Asset %s for %s",
 		utils.GetFileDownloadName(item.Title, imageFile), utils.MediaItemInfo(*item),
@@ -44,7 +43,7 @@ func saveImageKometa(ctx context.Context, p *Plex, item *models.MediaItem, image
 
 	assetName, Err := kometaAssetName(ctx, p, item)
 	if Err.Message != "" {
-		return Err
+		return "", Err
 	}
 
 	fileName, ok := kometaFileName(imageFile)
@@ -54,7 +53,7 @@ func saveImageKometa(ctx context.Context, p *Plex, item *models.MediaItem, image
 			"Only poster, backdrop, season_poster, special_season_poster and titlecard are written as Kometa assets",
 			map[string]any{"image_type": imageFile.Type},
 		)
-		return *logAction.Error
+		return "", *logAction.Error
 	}
 
 	subfolder := config.Current.Images.Kometa.SubfolderFor(item.LibraryTitle)
@@ -62,7 +61,8 @@ func saveImageKometa(ctx context.Context, p *Plex, item *models.MediaItem, image
 	logAction.AppendResult("kometa_asset_dir", assetDir)
 	logAction.AppendResult("kometa_file_name", fileName)
 
-	return writeKometaAsset(assetDir, fileName, imageData, logAction)
+	key := path.Join(subfolder, assetName, strings.TrimSuffix(fileName, kometaAssetExtension))
+	return key, writeKometaAsset(assetDir, fileName, imageData, logAction)
 }
 
 // SaveKometaAssetWithName writes downloaded image bytes into the Kometa asset directory using a

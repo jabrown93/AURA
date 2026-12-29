@@ -41,6 +41,25 @@ Images:
     SonarrRadarrFallback: true
 ```
 
+## TitleCardMaker priority
+
+For a TCM server that exposes preferred uploads, set `TCM_KOMETA_CARDS_URL` to its
+`/api/v2/series/kometa-cards` endpoint and `TCM_OIDC_SERIES_READ_TOKEN` to a
+read-only bearer token. Match the library subfolders on both sides. Leave the URL
+unset to disable the integration.
+
+AURA saves the static file either way. On the main Plex server it skips the
+direct upload for an episode listed by TCM (for example, `tv/Show (2024)/S01E02`).
+Configure TCM and Kometa to use the same order:
+
+1. A successfully uploaded TCM card from a series set to prefer generated cards.
+2. Static MediUX or manually supplied artwork.
+3. A generated TCM fallback.
+4. The Plex thumbnail.
+
+If the lookup fails, AURA logs a warning and leaves Plex unchanged until
+Kometa reconciles the artwork. Each new download batch checks TCM again.
+
 ## Preload missing seasons and episodes
 
 In the download modal, **Force Preload Missing** (shows only, with **Add to Queue**) also writes season posters and title cards for seasons and episodes that aren't in Plex yet. They go to the Kometa asset directory only, so Kometa applies them once the episodes arrive. The show must be in Plex with at least one episode.
