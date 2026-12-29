@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.4.12](https://github.com/jabrown93/AURA/compare/v2.4.11...v2.4.12) (2026-12-29)
+
+### Bug Fixes
+
+* **plex:** preserve preferred TCM titlecards when saving Kometa assets ([#242](https://github.com/jabrown93/AURA/issues/242)) ([cf0f26b](https://github.com/jabrown93/AURA/commit/cf0f26b3463f550a52033d99193e9855d8a0e765))
+
 ## [2.4.11](https://github.com/jabrown93/AURA/compare/v2.4.10...v2.4.11) (2026-12-28)
 
 ## [2.4.10](https://github.com/jabrown93/AURA/compare/v2.4.9...v2.4.10) (2026-12-21)
