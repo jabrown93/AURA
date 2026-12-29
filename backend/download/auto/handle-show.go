@@ -4,6 +4,7 @@ import (
 	downloadqueue "aura/download/queue"
 	"aura/kometa"
 	"aura/logging"
+	"aura/mediaserver/plex"
 	"aura/mediux"
 	"aura/models"
 	"aura/utils"
@@ -12,6 +13,8 @@ import (
 	"runtime/debug"
 	"strings"
 )
+
+var getShowSet = mediux.GetShowSetByID
 
 // handleShow checks the show's sets for changes, and returns each set with the images to download again
 func handleShow(ctx context.Context, mediaItem models.MediaItem, dbItem models.DBSavedItem) (result AutoDownloadResult, updates []models.DBPosterSetDetail) {
@@ -183,7 +186,7 @@ func handleShow(ctx context.Context, mediaItem models.MediaItem, dbItem models.D
 		}
 
 		// Get the latest set details from MediUX
-		mediuxSet, _, Err := mediux.GetShowSetByID(ctx, dbSet.ID, mediaItem.LibraryTitle, mediaItem.Edition)
+		mediuxSet, _, Err := getShowSet(ctx, dbSet.ID, mediaItem.LibraryTitle, mediaItem.Edition)
 		if Err.Message != "" {
 			setResult.Result = "error"
 			setResult.Reason = "Failed to get latest set details from MediUX"
@@ -232,6 +235,14 @@ func handleShow(ctx context.Context, mediaItem models.MediaItem, dbItem models.D
 		sortImagesSliceByType(mediuxSet.Images)
 
 		_, actionImageChecks := logging.AddSubActionToContext(ctx, "Checking images in set", logging.LevelTrace)
+		var cards map[[2]int]bool
+		if dbSet.SelectedTypes.Titlecard {
+			var err error
+			cards, err = plex.KometaTitlecards(ctx, mediaItem)
+			if err != nil {
+				actionImageChecks.AppendWarning("kometa_scan_failed", err.Error())
+			}
+		}
 		// Now we loop through all the images in the latest set details and do our checks
 		for _, image := range mediuxSet.Images {
 			imageName := utils.GetFileDownloadName(mediaItem.Title, image)
@@ -305,7 +316,8 @@ func handleShow(ctx context.Context, mediaItem models.MediaItem, dbItem models.D
 				_, episodeAdded := addedEpisodeSet[episodeKey(sn, en)]
 				_, episodeChanged := changedEpisodeSet[episodeKey(sn, en)]
 
-				if seasonAdded || episodeAdded || episodeChanged {
+				missing := cards != nil && !cards[[2]int{sn, en}]
+				if seasonAdded || episodeAdded || episodeChanged || missing {
 					reasonTitle := ""
 					reason := ""
 					switch {
@@ -319,7 +331,7 @@ func handleShow(ctx context.Context, mediaItem models.MediaItem, dbItem models.D
 					case episodeAdded:
 						reasonTitle = "Episode Added"
 						reason = fmt.Sprintf("Season %02d Episode %02d added since last download", sn, en)
-					default:
+					case episodeChanged:
 						reasonTitle = "Episode Changed"
 						reason = fmt.Sprintf("Season %02d Episode %02d changed since last download\n", sn, en)
 						// Get the changes episode details to include in the reason
@@ -329,6 +341,9 @@ func handleShow(ctx context.Context, mediaItem models.MediaItem, dbItem models.D
 								break
 							}
 						}
+					default:
+						reasonTitle = "Missing Kometa titlecard"
+						reason = fmt.Sprintf("S%02dE%02d titlecard is missing or empty", sn, en)
 					}
 
 					imagesToRedownload = append(imagesToRedownload, ImageFileWithReason{

@@ -8,10 +8,12 @@ import (
 	"aura/utils/httpx"
 	"context"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"os"
 	"path"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -19,6 +21,60 @@ import (
 // MediUX originals are JPEG, and Kometa does not validate content type against the
 // extension, so a fixed ".jpg" keeps the folder-per-item layout unambiguous.
 const kometaAssetExtension = ".jpg"
+
+var titlecardName = regexp.MustCompile(`(?i)^s([0-9]+)e([0-9]+)(?:-[0-9]+)?\.(?:jpg|jpeg|png|webp|tbn)$`)
+
+// KometaTitlecards indexes the nonempty cards TCM recognizes, including alternate artwork.
+func KometaTitlecards(ctx context.Context, item models.MediaItem) (map[[2]int]bool, error) {
+	cfg := config.Current.Images.Kometa
+	if !cfg.Enabled || config.Current.MediaServer.Type != "Plex" || item.Type != "show" {
+		return nil, nil
+	}
+	name, problem := kometaAssetName(ctx, nil, &item)
+	if problem.Message != "" {
+		return nil, fmt.Errorf("%s", problem.Message)
+	}
+	root, err := os.OpenRoot(cfg.AssetDirectory)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	library, err := root.OpenRoot(path.Join(".", cfg.SubfolderFor(item.LibraryTitle)))
+	if err != nil {
+		return nil, err
+	}
+	defer library.Close()
+	show, err := library.OpenRoot(name)
+	if os.IsNotExist(err) {
+		// Only a missing show in an accessible library should trigger a full repair.
+		return make(map[[2]int]bool), nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer show.Close()
+	files, err := fs.ReadDir(show.FS(), ".")
+	if err != nil {
+		return nil, err
+	}
+	cards := make(map[[2]int]bool)
+	for _, file := range files {
+		match := titlecardName.FindStringSubmatch(file.Name())
+		if match == nil {
+			continue
+		}
+		info, err := show.Stat(file.Name())
+		if err != nil {
+			return nil, err
+		}
+		if info.Mode().IsRegular() && info.Size() > 0 {
+			season, _ := strconv.Atoi(match[1])
+			episode, _ := strconv.Atoi(match[2])
+			cards[[2]int{season, episode}] = true
+		}
+	}
+	return cards, nil
+}
 
 // illegalFilesystemChars matches characters that are unsafe in a directory name across
 // the platforms AURA supports. Used when deriving an asset folder from a title (collections).
@@ -131,7 +187,7 @@ func kometaAssetName(ctx context.Context, p *Plex, item *models.MediaItem) (stri
 		}
 		location := convertWindowsPathToDockerPath(item.Series.Location)
 		assetName := path.Base(location)
-		if assetName == "" || assetName == "." || assetName == "/" {
+		if assetName == "" || assetName == "." || assetName == ".." || assetName == "/" {
 			return "", kometaAssetNameError(item, "could not determine show asset folder name")
 		}
 		return assetName, logging.LogErrorInfo{}
