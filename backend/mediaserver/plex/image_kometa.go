@@ -8,6 +8,7 @@ import (
 	"aura/utils/httpx"
 	"context"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"os"
 	"path"
@@ -33,13 +34,26 @@ func KometaTitlecards(ctx context.Context, item models.MediaItem) (map[[2]int]bo
 	if problem.Message != "" {
 		return nil, fmt.Errorf("%s", problem.Message)
 	}
-	base := path.Join(cfg.AssetDirectory, cfg.SubfolderFor(item.LibraryTitle))
-	dir := path.Join(base, name)
-	files, err := os.ReadDir(dir)
-	if os.IsNotExist(err) {
-		// A missing show folder needs repair. An unavailable library must not trigger mass downloads.
-		_, err = os.Stat(base)
+	root, err := os.OpenRoot(cfg.AssetDirectory)
+	if err != nil {
+		return nil, err
 	}
+	defer root.Close()
+	library, err := root.OpenRoot(path.Join(".", cfg.SubfolderFor(item.LibraryTitle)))
+	if err != nil {
+		return nil, err
+	}
+	defer library.Close()
+	show, err := library.OpenRoot(name)
+	if os.IsNotExist(err) {
+		// Only a missing show in an accessible library should trigger a full repair.
+		return make(map[[2]int]bool), nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer show.Close()
+	files, err := fs.ReadDir(show.FS(), ".")
 	if err != nil {
 		return nil, err
 	}
@@ -49,7 +63,7 @@ func KometaTitlecards(ctx context.Context, item models.MediaItem) (map[[2]int]bo
 		if match == nil {
 			continue
 		}
-		info, err := os.Stat(path.Join(dir, file.Name()))
+		info, err := show.Stat(file.Name())
 		if err != nil {
 			return nil, err
 		}

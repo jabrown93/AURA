@@ -77,3 +77,34 @@ func TestTCMTitlecardPriority(t *testing.T) {
 		t.Fatalf("failed titlecard write should fail before Plex upload: %v %v", e, fake.changes)
 	}
 }
+
+func TestKometaTitlecardsConfinesScan(t *testing.T) {
+	old := config.Current
+	t.Cleanup(func() { config.Current = old })
+	root := t.TempDir()
+	config.Current.MediaServer.Type = "Plex"
+	config.Current.Images.Kometa = config.Config_Kometa{Enabled: true, AssetDirectory: root}
+	show := models.MediaItem{Type: "show", Series: &models.MediaItemSeries{Location: "/shows/Show"}}
+	outside := t.TempDir()
+	card := filepath.Join(outside, "S01E01.jpg")
+	if err := os.WriteFile(card, []byte("outside"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(root, "Show")); err != nil {
+		t.Fatal(err)
+	}
+	if cards, err := KometaTitlecards(testContext(), show); err == nil || cards != nil {
+		t.Errorf("followed external show folder: %v, %v", cards, err)
+	}
+	show.Series.Location = "/shows/Other"
+	dir := filepath.Join(root, "Other")
+	if err := os.Mkdir(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(card, filepath.Join(dir, "S01E01.jpg")); err != nil {
+		t.Fatal(err)
+	}
+	if cards, err := KometaTitlecards(testContext(), show); err == nil || cards != nil {
+		t.Errorf("followed external title card: %v, %v", cards, err)
+	}
+}
