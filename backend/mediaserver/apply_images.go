@@ -3,6 +3,7 @@ package mediaserver
 import (
 	"aura/config"
 	"aura/logging"
+	"aura/mediaserver/plex"
 	"aura/models"
 	"context"
 	"fmt"
@@ -71,6 +72,7 @@ func applyImages(ctx, stop context.Context, item models.MediaItem, images []mode
 		return results, updated
 	}
 
+	ctx = plex.WithTCMCards(ctx)
 	// Images for the same item, season or episode are applied one after another, as media servers can lose one otherwise
 	lanes := [][]int{}
 	laneOf := map[string]int{}

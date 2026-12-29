@@ -60,9 +60,13 @@ func (p *Plex) DownloadApplyImageToMediaItem(ctx context.Context, item *models.M
 		}
 	}
 
-	// Fork: write the Kometa asset. Non-fatal, so a failed write never blocks applying the image.
+	// Fork: keep the static asset even when TCM owns the Plex upload.
 	if saveKometa {
-		if kometaErr := saveImageKometa(ctx, p, item, imageFile, imageData); kometaErr.Message != "" {
+		key, kometaErr := saveImageKometa(ctx, p, item, imageFile, imageData)
+		if imageFile.Type == "titlecard" && keepTCMCard(ctx, key, logAction) {
+			return kometaErr
+		}
+		if kometaErr.Message != "" {
 			logAction.AppendWarning("kometa_save_failed", map[string]any{"error": kometaErr.Message})
 		}
 	}
@@ -97,5 +101,6 @@ func (p *Plex) SaveImageAsKometaAssetOnly(ctx context.Context, item *models.Medi
 	if Err.Message != "" {
 		return Err
 	}
-	return saveImageKometa(ctx, p, item, imageFile, imageData)
+	_, Err = saveImageKometa(ctx, p, item, imageFile, imageData)
+	return Err
 }
