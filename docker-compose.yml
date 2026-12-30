@@ -1,6 +1,6 @@
 services:
     aura:
-        image: ghcr.io/jabrown93/aura:latest@sha256:7e50dab808108c1e18afa62b303f4269f29d82741550fca3390adbdb3e21dd2b # Use the latest image from GitHub Container Registry
+        image: ghcr.io/jabrown93/aura:latest@sha256:58c2efe85aac4feabb099f1b553f2158986718788da90ea028f2e0383d5e2df2 # Use the latest image from GitHub Container Registry
         container_name: aura # Name of the container
 
         # Automatically restart the container if it crashes or the server reboots
