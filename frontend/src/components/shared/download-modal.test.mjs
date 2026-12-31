@@ -6,6 +6,61 @@ import ts from "typescript";
 
 // Exercise the modal's closures without introducing a React rendering test dependency.
 const source = readFileSync(new URL("./download-modal.tsx", import.meta.url), "utf8");
+const completion = source.slice(
+  source.indexOf("  const finishDownload ="),
+  source.indexOf("  const renderFormItemAssetType =")
+);
+
+test("close and notify only after the entire set downloads successfully", () => {
+  const run = new Function(
+    "useEffectEvent",
+    "useEffect",
+    "progress",
+    "queuingDone",
+    "waitingJobs",
+    "cancelRef",
+    "handleClose",
+    "toast",
+    "baseSetInfo",
+    "setQueuingDone",
+    "setFollowingQueue",
+    "setCurrentText",
+    "setButtonTexts",
+    "setIsMounted",
+    completion
+  );
+  const done = { status: "completed", payload: { kind: "addToQueue" } };
+  const noop = () => {};
+  function events(tasks, ready = true, waiting = 0, cancelled = false) {
+    const calls = [];
+    run(
+      (fn) => fn,
+      (fn) => fn(),
+      { items: { set: { tasks } } },
+      ready,
+      waiting,
+      { current: cancelled },
+      () => calls.push("close"),
+      { success: (text) => calls.push(text), warning: () => calls.push("warning") },
+      { title: "Test" },
+      noop,
+      noop,
+      noop,
+      noop,
+      noop
+    );
+    return calls;
+  }
+  assert.deepEqual(events([done, done]), ["close", "Downloaded Test"]);
+  assert.deepEqual(events([done, { ...done, warning: "warning" }]), ["close", "warning"]);
+  assert.deepEqual(events([done], false), []);
+  assert.deepEqual(events([done], true, 1), []);
+  assert.deepEqual(events([done], true, 0, true), []);
+  assert.deepEqual(events([done, { ...done, status: "failed" }]), []);
+  assert.deepEqual(events([{ ...done, payload: { kind: "addToDB" } }]), []);
+  assert.deepEqual(events([]), []);
+});
+
 const enqueueStart = source.indexOf("  const runAddToQueueTask =");
 const finishStart = source.indexOf("  const finishQueueJob =");
 assert.ok(enqueueStart >= 0 && finishStart >= 0);

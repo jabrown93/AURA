@@ -22,9 +22,10 @@ import {
   User,
   X,
 } from "lucide-react";
+import { toast } from "sonner";
 import { z } from "zod";
 
-import React, { Fragment, useEffect, useRef, useState } from "react";
+import React, { Fragment, useEffect, useEffectEvent, useRef, useState } from "react";
 import { type ControllerRenderProps, useForm, useWatch } from "react-hook-form";
 
 import Link from "next/link";
@@ -126,6 +127,7 @@ type Task = {
   attempts: number;
   payload: TaskPayload;
   error?: string;
+  warning?: string;
 };
 
 type ItemProgress = {
@@ -306,6 +308,7 @@ const DownloadModal: React.FC<DownloadModalProps> = ({
   collectionImages,
 }) => {
   const router = useRouter();
+  const [open, setOpen] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
 
   // True when formItems spans more than one library (e.g. the same title also downloading
@@ -350,7 +353,7 @@ const DownloadModal: React.FC<DownloadModalProps> = ({
   // The window's jobs in the Download Queue, their progress, and the task each job is for
   const [jobProgress, setJobProgress] = useState<Record<number, DownloadQueueProgress>>({});
   const queueJobsRef = useRef<Record<number, AddToQueueTaskPayload & { taskId: string }>>({});
-  const terminalJobsRef = useRef<Record<number, { status: "completed" | "failed"; error?: string }>>({});
+  const terminalJobsRef = useRef<Record<number, { status: "completed" | "failed"; message?: string }>>({});
   const [waitingJobs, setWaitingJobs] = useState(0);
   const [followingQueue, setFollowingQueue] = useState(false);
   const [queuingDone, setQueuingDone] = useState(false);
@@ -391,6 +394,7 @@ const DownloadModal: React.FC<DownloadModalProps> = ({
 
   // Function - Close Modal
   const handleClose = () => {
+    setOpen(false);
     cancelRef.current = true;
     setIsMounted(false);
     resetProgress();
@@ -839,7 +843,7 @@ const DownloadModal: React.FC<DownloadModalProps> = ({
       setWaitingJobs((n) => n + 1);
       updateTask(taskId, (t) => ({ ...t, payload: { ...payload, jobId } }));
       const terminal = terminalJobsRef.current[jobId];
-      if (terminal) finishQueueJob(jobId, terminal.status, terminal.error);
+      if (terminal) finishQueueJob(jobId, terminal.status, terminal.message);
       return true;
     } catch (error) {
       updateTask(taskId, (t) => ({
@@ -862,26 +866,31 @@ const DownloadModal: React.FC<DownloadModalProps> = ({
       await runAddToDBTask(taskId, t.payload);
     } else if (t.payload.kind === "addToQueue") {
       setFollowingQueue(true);
-      setQueuingDone(true);
       await runAddToQueueTask(taskId, t.payload);
+      setQueuingDone(true);
     }
 
     setButtonTexts((prev) => ({ ...prev, download: "Download Again" }));
   };
 
   // finishQueueJob records how the window's job ended in the Download Queue
-  const finishQueueJob = (jobId: number, status: "completed" | "failed", error?: string) => {
+  const finishQueueJob = (jobId: number, status: "completed" | "failed", message?: string) => {
     const job = queueJobsRef.current[jobId];
     if (!job) {
       // Workers can finish before the enqueue response registers this job.
-      terminalJobsRef.current[jobId] = { status, error };
+      terminalJobsRef.current[jobId] = { status, message };
       return;
     }
     delete terminalJobsRef.current[jobId];
     delete queueJobsRef.current[jobId];
-    updateTask(job.taskId, (t) => ({ ...t, status, error }));
+    updateTask(job.taskId, (t) => ({
+      ...t,
+      status,
+      error: status === "failed" ? message : undefined,
+      warning: status === "completed" ? message : undefined,
+    }));
     // The set is saved when its job finishes, unless the job was stopped
-    if (job.formItem && error !== STOPPED_ERROR) {
+    if (job.formItem && message !== STOPPED_ERROR) {
       markItemSaved(job.dbItem.media_item, job.formItem, job.dbItem.poster_sets[0].selected_types);
     }
     setWaitingJobs((n) => Math.max(0, n - 1));
@@ -895,7 +904,7 @@ const DownloadModal: React.FC<DownloadModalProps> = ({
         // A job that isn't in the queue anymore already finished
         const inQueue = new Set((jobs ?? []).map((job) => job.id));
         for (const jobId of Object.keys(queueJobsRef.current).map(Number)) {
-          if (!inQueue.has(jobId)) finishQueueJob(jobId, "completed");
+          if (!inQueue.has(jobId)) finishQueueJob(jobId, "completed", "Check Download History to confirm the result.");
         }
       },
       onJobStarted: (job) => {
@@ -918,8 +927,15 @@ const DownloadModal: React.FC<DownloadModalProps> = ({
         }
       },
       onJobFinished: (job: DownloadQueueJob) => {
-        const errors = job.result_errors?.length ? job.result_errors.join("\n") : undefined;
-        finishQueueJob(job.id, job.status === "error" ? "failed" : "completed", errors);
+        if (job.status === "error") {
+          finishQueueJob(job.id, "failed", job.result_errors?.join("\n"));
+          return;
+        }
+        const warning =
+          job.status === "warning"
+            ? job.result_warnings?.join("\n") || "Check Download History for warnings."
+            : undefined;
+        finishQueueJob(job.id, "completed", warning);
       },
       onJobRemoved: (job) => finishQueueJob(job.id, "failed", STOPPED_ERROR),
       onQueueCleared: () => {
@@ -930,14 +946,28 @@ const DownloadModal: React.FC<DownloadModalProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [followingQueue]);
 
-  // Done once every job the window added has finished
-  useEffect(() => {
-    if (!queuingDone || waitingJobs > 0) return;
+  const finishDownload = useEffectEvent(() => {
+    const tasks = Object.values(progress.items).flatMap((item) => item.tasks);
+    if (
+      tasks.some((task) => task.payload.kind === "addToQueue") &&
+      tasks.every((task) => task.status === "completed")
+    ) {
+      handleClose();
+      const warning = tasks.find((task) => task.warning)?.warning;
+      if (warning) toast.warning(baseSetInfo.title, { description: warning });
+      else toast.success(`Downloaded ${baseSetInfo.title}`);
+      return;
+    }
+
     setQueuingDone(false);
     setFollowingQueue(false);
     setCurrentText("Completed!");
     setButtonTexts({ cancel: "Close", download: "Download Again" });
     setIsMounted(false);
+  });
+
+  useEffect(() => {
+    if (queuingDone && waitingJobs === 0 && !cancelRef.current) finishDownload();
   }, [queuingDone, waitingJobs]);
 
   const renderFormItemAssetType = (
@@ -1717,8 +1747,10 @@ const DownloadModal: React.FC<DownloadModalProps> = ({
 
   return (
     <Dialog
+      open={open}
       onOpenChange={(open) => {
         if (open) {
+          setOpen(true);
           setAutoAddNewCollectionItems(defaultAutoAddNewCollectionItems);
         } else {
           handleClose();
@@ -1942,9 +1974,6 @@ const DownloadModal: React.FC<DownloadModalProps> = ({
                       <Button
                         className="text-destructive border-1 shadow-none hover:text-red-500 cursor-pointer"
                         variant="ghost"
-                        onClick={() => {
-                          handleClose();
-                        }}
                       >
                         {buttonTexts.cancel}
                       </Button>
