@@ -5,6 +5,7 @@ import { formatDownloadSize } from "@/helper/format-download-size";
 import { DownloadImageFileForCollectionItem } from "@/services/downloads/download-collection-image";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Check, Download, LoaderIcon, User, X } from "lucide-react";
+import { toast } from "sonner";
 import { z } from "zod";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -53,6 +54,7 @@ const downloadSchema = z.object({
 
 const CollectionsDownloadModal: React.FC<CollectionsDownloadModalProps> = ({ item, set }) => {
   const [isMounted, setIsMounted] = useState(false);
+  const [open, setOpen] = useState(false);
 
   // Cancel Button Text
   const [cancelButtonText, setCancelButtonText] = useState<string>("Cancel");
@@ -110,6 +112,7 @@ const CollectionsDownloadModal: React.FC<CollectionsDownloadModalProps> = ({ ite
 
   // Function - Close Modal
   const handleClose = () => {
+    setOpen(false);
     form.reset();
     // Reset progress and errors
     setProgress({});
@@ -157,6 +160,7 @@ const CollectionsDownloadModal: React.FC<CollectionsDownloadModalProps> = ({ ite
     imageFile: CollectionItemImageFile
   ) => {
     let isDone = false;
+    const field = imageType === "collection_poster" ? "poster" : "backdrop";
     let interval: NodeJS.Timeout | undefined;
     const imageLabel =
       DOWNLOAD_COLLECTION_IMAGE_TYPE_OPTIONS.find((opt) => opt.value === imageType)?.label || imageType;
@@ -164,7 +168,7 @@ const CollectionsDownloadModal: React.FC<CollectionsDownloadModalProps> = ({ ite
     try {
       setProgress((prev) => ({
         ...prev,
-        [`${imageType}_progress`]: `Downloading ${imageLabel}...`,
+        [`${field}_progress`]: `Downloading ${imageLabel}...`,
       }));
 
       const targetProgress = progressRef.current + progressIncrementRef.current;
@@ -195,19 +199,21 @@ const CollectionsDownloadModal: React.FC<CollectionsDownloadModalProps> = ({ ite
 
       setProgress((prev) => ({
         ...prev,
-        [`${imageType}_progress`]: `Downloaded ${imageLabel}`,
+        [`${field}_progress`]: `Downloaded ${imageLabel}`,
       }));
+      return true;
     } catch {
       isDone = true;
       if (interval) clearInterval(interval);
       setProgress((prev) => ({
         ...prev,
-        [`${imageType}_progress`]: `Failed to download ${imageLabel}`,
+        [`${field}_progress`]: `Failed to download ${imageLabel}`,
       }));
       setErrors((prev) => ({
         ...prev,
-        [`${imageType}_error`]: `Failed to download ${imageLabel}.`,
+        [`${field}_error`]: `Failed to download ${imageLabel}.`,
       }));
+      return false;
     } finally {
       updateProgressValue(progressRef.current + progressIncrementRef.current);
     }
@@ -241,15 +247,16 @@ const CollectionsDownloadModal: React.FC<CollectionsDownloadModalProps> = ({ ite
       const totalItemsToDownload = (data.poster && posterImage ? 1 : 0) + (data.backdrop && backdropImage ? 1 : 0);
       progressIncrementRef.current = 95 / (totalItemsToDownload * 2); // Multiply by 2 for start and end progress
 
-      if (data.poster && posterImage) {
-        await downloadImageFileAndApply(posterImage.type, item, posterImage);
-      }
-
-      if (data.backdrop && backdropImage) {
-        await downloadImageFileAndApply(backdropImage.type, item, backdropImage);
-      }
+      const posterDone =
+        !data.poster || (posterImage && (await downloadImageFileAndApply(posterImage.type, item, posterImage)));
+      const backdropDone =
+        !data.backdrop || (backdropImage && (await downloadImageFileAndApply(backdropImage.type, item, backdropImage)));
 
       updateProgressValue(100);
+      if (posterDone && backdropDone) {
+        handleClose();
+        toast.success(`Downloaded ${set.title}`);
+      }
     } catch (error) {
       log("ERROR", "Collections Download Modal", "Debug Info", "Download Error:", error);
     } finally {
@@ -271,10 +278,10 @@ const CollectionsDownloadModal: React.FC<CollectionsDownloadModalProps> = ({ ite
 
   return (
     <Dialog
+      open={open}
       onOpenChange={(open) => {
-        if (!open) {
-          handleClose();
-        }
+        if (open) setOpen(true);
+        else handleClose();
       }}
     >
       <DialogTrigger asChild>
@@ -403,9 +410,6 @@ const CollectionsDownloadModal: React.FC<CollectionsDownloadModalProps> = ({ ite
                   <Button
                     className="text-destructive border-1 shadow-none hover:text-red-500 cursor-pointer"
                     variant="ghost"
-                    onClick={() => {
-                      handleClose();
-                    }}
                   >
                     {cancelButtonText}
                   </Button>
